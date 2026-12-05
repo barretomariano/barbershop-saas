@@ -70,6 +70,7 @@ class Consulta implements PromiseLike<Resp> {
   private soloCuenta = false;
   private conteo = false;
   private unico: "single" | "maybe" | null = null;
+  private desde = 0;
   constructor(private tabla: string) {}
 
   select(_cols?: string, op?: { count?: string; head?: boolean }) {
@@ -91,6 +92,7 @@ class Consulta implements PromiseLike<Resp> {
   or(expr: string) { this.filtros.push(predicadoOr(expr)); return this; }
   order(col: string, op?: { ascending?: boolean }) { this.orden = { col, asc: op?.ascending !== false }; return this; }
   limit(n: number) { this.tope = n; return this; }
+  range(de: number, hasta: number) { this.desde = de; this.tope = hasta - de + 1; return this; }
   single() { this.unico = "single"; return this; }
   maybeSingle() { this.unico = "maybe"; return this; }
 
@@ -122,7 +124,7 @@ class Consulta implements PromiseLike<Resp> {
       r = [...r].sort((a, b) => (asc ? 1 : -1) * comparar(a[col], b[col]));
     }
     const total = r.length;
-    if (this.tope !== null) r = r.slice(0, this.tope);
+    if (this.tope !== null || this.desde > 0) r = r.slice(this.desde, this.tope === null ? undefined : this.desde + this.tope);
     // Los turnos traen a su cliente embebido ("*, clients(name,phone)").
     let salida: Fila[] = r;
     if (this.tabla === "appointments") {

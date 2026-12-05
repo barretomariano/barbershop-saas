@@ -2,34 +2,45 @@ import { describe, expect, it } from "vitest";
 import { mostrarBotonTurno, mostrarBotonVenta, pestanasVisibles, subAjustesDisponibles, subResumenDisponibles, ubicar } from "./navegacion";
 
 describe("navegación", () => {
-  it("las pestañas son Inicio, Resumen y Ajustes, y Agenda solo si el módulo está encendido", () => {
-    expect(pestanasVisibles([]).map((p) => p.id)).toEqual(["inicio", "resumen", "ajustes"]);
-    expect(pestanasVisibles(["AGENDA"]).map((p) => p.id)).toEqual(["inicio", "agenda", "resumen", "ajustes"]);
+  it("las pestañas son Ventas, Gastos, Agenda (solo con el módulo), Resumen y Ajustes", () => {
+    expect(pestanasVisibles([]).map((p) => p.id)).toEqual(["ventas", "gastos", "resumen", "ajustes"]);
+    expect(pestanasVisibles(["AGENDA"]).map((p) => p.id)).toEqual(["ventas", "gastos", "agenda", "resumen", "ajustes"]);
     expect(pestanasVisibles(["CLIENTES"]).map((p) => p.id)).not.toContain("agenda");
   });
 
-  it("el botón flotante de venta solo existe en Inicio", () => {
-    expect(mostrarBotonVenta("inicio")).toBe(true);
-    for (const t of ["agenda", "resumen", "ajustes"] as const) expect(mostrarBotonVenta(t)).toBe(false);
-    // El botón de turno es al revés: solo en Agenda.
-    expect(mostrarBotonTurno("agenda")).toBe(true);
-    for (const t of ["inicio", "resumen", "ajustes"] as const) expect(mostrarBotonTurno(t)).toBe(false);
+  it("el barbero no ve la pestaña Gastos", () => {
+    expect(pestanasVisibles(["AGENDA"], "BARBER").map((p) => p.id)).toEqual(["ventas", "agenda", "resumen", "ajustes"]);
+    expect(pestanasVisibles([], "MANAGER").map((p) => p.id)).toContain("gastos");
   });
 
-  it("Cobros y Gastos viven dentro de Resumen, y Clientes dentro de Ajustes", () => {
-    expect(ubicar("cobros", "OWNER", [])).toEqual({ tab: "resumen", sub: "cobros" });
-    expect(ubicar("gastos", "MANAGER", [])).toEqual({ tab: "resumen", sub: "gastos" });
+  it("el botón flotante de venta solo existe en Ventas", () => {
+    expect(mostrarBotonVenta("ventas")).toBe(true);
+    for (const t of ["gastos", "agenda", "resumen", "ajustes"] as const) expect(mostrarBotonVenta(t)).toBe(false);
+    // El botón de turno es al revés: solo en Agenda.
+    expect(mostrarBotonTurno("agenda")).toBe(true);
+    for (const t of ["ventas", "gastos", "resumen", "ajustes"] as const) expect(mostrarBotonTurno(t)).toBe(false);
+  });
+
+  it("Ventas y Gastos son pestañas; Panorama y Reportes viven en Resumen; Clientes en Ajustes", () => {
+    expect(ubicar("ventas", "OWNER", [])).toEqual({ tab: "ventas", sub: null });
+    expect(ubicar("gastos", "MANAGER", [])).toEqual({ tab: "gastos", sub: null });
+    expect(ubicar("panorama", "OWNER", [])).toEqual({ tab: "resumen", sub: "panorama" });
+    expect(ubicar("reportes", "BARBER", [])).toEqual({ tab: "resumen", sub: "reportes" });
     expect(ubicar("clientes", "OWNER", ["CLIENTES"])).toEqual({ tab: "ajustes", sub: "clientes" });
   });
 
-  it("un barbero llega a Cobros pero no a Gastos: cae en el panorama", () => {
-    expect(ubicar("cobros", "BARBER", [])).toEqual({ tab: "resumen", sub: "cobros" });
-    expect(ubicar("gastos", "BARBER", [])).toEqual({ tab: "resumen", sub: "panorama" });
-    expect(subResumenDisponibles("BARBER")).toEqual(["panorama", "ventas", "cobros", "reportes"]);
+  it("Cobros ya no existe en la interfaz: los destinos viejos llevan a Ventas", () => {
+    expect(ubicar("cobros", "OWNER", [])).toEqual({ tab: "ventas", sub: null });
+    expect(ubicar("inicio", "BARBER", [])).toEqual({ tab: "ventas", sub: null });
+    expect(subResumenDisponibles()).toEqual(["panorama", "reportes"]);
   });
 
-  it("si el módulo está apagado, el destino vuelve al inicio o a Ajustes", () => {
-    expect(ubicar("agenda", "OWNER", [])).toEqual({ tab: "inicio", sub: null });
+  it("un barbero que intenta ir a Gastos cae en Ventas", () => {
+    expect(ubicar("gastos", "BARBER", [])).toEqual({ tab: "ventas", sub: null });
+  });
+
+  it("si el módulo está apagado, el destino vuelve a Ventas o a Ajustes", () => {
+    expect(ubicar("agenda", "OWNER", [])).toEqual({ tab: "ventas", sub: null });
     expect(ubicar("clientes", "OWNER", [])).toEqual({ tab: "ajustes", sub: null });
     expect(ubicar("metas", "BARBER", [])).toEqual({ tab: "ajustes", sub: null });
   });

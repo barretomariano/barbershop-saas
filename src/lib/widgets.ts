@@ -7,7 +7,7 @@ import type { ModuloNegocio, Rol } from "./tipos";
 // opcionales elegidos (public.user_widgets.layout), con ids como "inicio:medios_pago".
 export type IdWidget =
   | "ventas" | "ganancia" | "metas" | "por_cobrar" | "turnos_hoy"
-  | "por_servicio" | "medios_pago" | "por_barbero" | "cobros" | "alertas" | "ticket" | "gastos_cat" | "desglose" | "impulso"
+  | "por_servicio" | "medios_pago" | "por_barbero" | "alertas" | "ticket" | "gastos_cat" | "desglose" | "impulso"
   | "resumen_mes" | "tendencia" | "horarios" | "recurrencia" | "rentabilidad" | "flujo" | "desempeno";
 
 export type Zona = "inicio" | "resumen";
@@ -31,7 +31,6 @@ const GESTION: Rol[] = ["OWNER", "MANAGER"];
 // El orden de este catálogo es el orden en pantalla.
 export const CATALOGO: DefWidget[] = [
   { id: "resumen_mes", titulo: "Tu mes", descripcion: "Los últimos meses y cómo viene este contra el anterior.", roles: TODOS, tamano: "l", zonas: { inicio: "fijo" } },
-  { id: "cobros", titulo: "Cobros", descripcion: "Cuánto hiciste, qué falta cobrar y los pedidos pendientes.", roles: TODOS, tamano: "l", zonas: { inicio: "fijo" } },
   { id: "ventas", titulo: "Ventas", descripcion: "Total vendido y comparación con el período anterior.", roles: TODOS, tamano: "l", zonas: { inicio: "fijo", resumen: "fijo" } },
   { id: "ganancia", titulo: "Ganancia", descripcion: "Lo que te queda a vos o al local.", roles: TODOS, tamano: "l", zonas: { inicio: "fijo", resumen: "fijo" } },
   { id: "impulso", titulo: "Tu impulso", descripcion: "Cuánto falta para tu meta o tu mejor día.", roles: TODOS, tamano: "l", zonas: { inicio: "fijo" } },

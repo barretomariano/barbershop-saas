@@ -1,20 +1,27 @@
 import type { ModuloNegocio, Rol } from "./tipos";
 
-// La app tiene 4 pestañas fijas abajo. Agenda aparece solo si el módulo está encendido.
-export type Tab = "inicio" | "agenda" | "resumen" | "ajustes";
-export type SubResumen = "panorama" | "ventas" | "reportes" | "cobros" | "gastos";
+// La app tiene pestañas fijas abajo: Ventas (principal, diaria), Gastos (solo dueño/encargado), Agenda (si el módulo está
+// encendido), Resumen (Panorama y Reportes) y Ajustes. Cobros ya no existe en la interfaz (las tablas siguen en la base).
+export type Tab = "ventas" | "gastos" | "agenda" | "resumen" | "ajustes";
+export type SubResumen = "panorama" | "reportes";
 export type SubAjustes = "marca" | "clientes" | "servicios" | "equipo" | "comisiones" | "horarios" | "modulos" | "metas" | "apariencia" | "historial" | "ayuda";
 
 // Todo lugar al que puede llevar un widget o un botón.
-export type Destino = "inicio" | "agenda" | SubResumen | "resumen" | "ajustes" | SubAjustes;
+// "inicio" y "cobros" se mantienen como destinos viejos: ahora llevan a Ventas.
+export type Destino = "inicio" | "ventas" | "gastos" | "cobros" | "agenda" | SubResumen | "resumen" | "ajustes" | SubAjustes;
 
 export interface Ubicacion { tab: Tab; sub: SubResumen | SubAjustes | null }
 
-const RESUMEN: SubResumen[] = ["panorama", "ventas", "cobros", "reportes", "gastos"];
+const RESUMEN: SubResumen[] = ["panorama", "reportes"];
 const AJUSTES: SubAjustes[] = ["marca", "clientes", "servicios", "equipo", "comisiones", "horarios", "modulos", "metas", "apariencia", "historial", "ayuda"];
 
-export function subResumenDisponibles(rol: Rol): SubResumen[] {
-  return rol === "BARBER" ? ["panorama", "ventas", "cobros", "reportes"] : RESUMEN;
+export function subResumenDisponibles(): SubResumen[] {
+  return RESUMEN;
+}
+
+// Gastos es solo para dueño y encargado.
+export function puedeVerGastos(rol: Rol): boolean {
+  return rol !== "BARBER";
 }
 
 export function subAjustesDisponibles(rol: Rol, modulos: ModuloNegocio[]): SubAjustes[] {
@@ -30,35 +37,33 @@ export function subAjustesDisponibles(rol: Rol, modulos: ModuloNegocio[]): SubAj
   });
 }
 
-// Traduce un destino a pestaña + sección, respetando rol y módulos. Si no corresponde, vuelve al inicio.
+// Traduce un destino a pestaña + sección, respetando rol y módulos. Si no corresponde, vuelve a Ventas.
 export function ubicar(destino: Destino, rol: Rol, modulos: ModuloNegocio[]): Ubicacion {
-  if (destino === "inicio") return { tab: "inicio", sub: null };
-  if (destino === "agenda") return modulos.includes("AGENDA") ? { tab: "agenda", sub: null } : { tab: "inicio", sub: null };
+  if (destino === "inicio" || destino === "ventas" || destino === "cobros") return { tab: "ventas", sub: null };
+  if (destino === "gastos") return puedeVerGastos(rol) ? { tab: "gastos", sub: null } : { tab: "ventas", sub: null };
+  if (destino === "agenda") return modulos.includes("AGENDA") ? { tab: "agenda", sub: null } : { tab: "ventas", sub: null };
   if (destino === "resumen") return { tab: "resumen", sub: "panorama" };
   if (destino === "ajustes") return { tab: "ajustes", sub: null };
-  if ((RESUMEN as string[]).includes(destino)) {
-    return subResumenDisponibles(rol).includes(destino as SubResumen)
-      ? { tab: "resumen", sub: destino as SubResumen }
-      : { tab: "resumen", sub: "panorama" };
-  }
+  if ((RESUMEN as string[]).includes(destino)) return { tab: "resumen", sub: destino as SubResumen };
   if (subAjustesDisponibles(rol, modulos).includes(destino as SubAjustes)) return { tab: "ajustes", sub: destino as SubAjustes };
   return { tab: "ajustes", sub: null };
 }
 
 export interface ItemTab { id: Tab; texto: string }
 
-export function pestanasVisibles(modulos: ModuloNegocio[]): ItemTab[] {
+export function pestanasVisibles(modulos: ModuloNegocio[], rol: Rol = "OWNER"): ItemTab[] {
   return [
-    { id: "inicio", texto: "Inicio" },
+    { id: "ventas", texto: "Ventas" },
+    ...(puedeVerGastos(rol) ? [{ id: "gastos" as Tab, texto: "Gastos" }] : []),
     ...(modulos.includes("AGENDA") ? [{ id: "agenda" as Tab, texto: "Agenda" }] : []),
     { id: "resumen", texto: "Resumen" },
     { id: "ajustes", texto: "Ajustes" },
   ];
 }
 
-// El botón flotante de nueva venta existe solo en Inicio.
+// El botón flotante de nueva venta existe solo en Ventas.
 export function mostrarBotonVenta(tab: Tab): boolean {
-  return tab === "inicio";
+  return tab === "ventas";
 }
 
 // El botón flotante de nuevo turno existe solo en Agenda.

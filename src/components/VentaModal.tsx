@@ -23,7 +23,9 @@ interface Props {
 }
 interface Resultado { amount: number; barber_amount: number | null; local_amount: number | null }
 
-const ROTULO: Record<Exclude<Paso, "confirmar">, string> = { servicio: "Servicio", pago: "Medio de pago", cliente: "Cliente", nota: "Nota" };
+const ROTULO: Record<Exclude<Paso, "confirmar">, string> = { servicio: "Servicio", pago: "Medio de pago", cliente: "Cliente" };
+// Tiempo que el cartel de "Venta registrada" queda en pantalla antes de cerrarse solo.
+const MS_CARTEL = 3000;
 const etiquetaMedio = (m: MedioPago | null) => MEDIOS_PAGO.find((x) => x.valor === m)?.etiqueta ?? "";
 
 export default function VentaModal({ yo, equipo, hayClientes, turno = null, onCerrar, onRegistrada }: Props) {
@@ -41,6 +43,7 @@ export default function VentaModal({ yo, equipo, hayClientes, turno = null, onCe
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [conNota, setConNota] = useState(false); // la nota es opcional: se abre desde la confirmación
   // Misma clave hasta que la venta se guarde: un doble toque no la duplica.
   const clave = useRef<string>(crypto.randomUUID());
 
@@ -80,9 +83,18 @@ export default function VentaModal({ yo, equipo, hayClientes, turno = null, onCe
       return `${s?.name ?? "Otro monto"} · ${formatearARSReal(montoNum)}`;
     }
     if (p === "pago") return e.medio ? etiquetaMedio(e.medio) : "Cómo pagó";
-    if (p === "cliente") return e.clienteElegido ? (clientes.find((c) => c.id === e.clienteId)?.name ?? "Sin cliente") : "Quién fue atendido";
-    return e.notaHecha ? (e.nota.trim() || "Sin nota") : "Algo para recordar";
+    return e.clienteElegido ? (clientes.find((c) => c.id === e.clienteId)?.name ?? "Sin cliente") : "Quién fue atendido";
   };
+
+  // El cartel de venta registrada se cierra solo a los 3 segundos.
+  // (onCerrar viaja por una ref para que un redibujado del padre no reinicie la cuenta.)
+  const cerrarRef = useRef(onCerrar);
+  useEffect(() => { cerrarRef.current = onCerrar; }, [onCerrar]);
+  useEffect(() => {
+    if (!resultado) return;
+    const t = window.setTimeout(() => cerrarRef.current(), MS_CARTEL);
+    return () => window.clearTimeout(t);
+  }, [resultado]);
 
   async function registrar() {
     if (!montoNum || !e.medio || enviando) return;
@@ -108,15 +120,6 @@ export default function VentaModal({ yo, equipo, hayClientes, turno = null, onCe
     onRegistrada();
   }
 
-  function otraVenta() {
-    clave.current = crypto.randomUUID();
-    setE(ESTADO_INICIAL);
-    setPaso("servicio");
-    setResultado(null);
-    setBusqueda("");
-    setEditandoMonto(false);
-  }
-
   const titulo = turno ? "Cobrar turno" : "Nueva venta";
 
   if (resultado) {
@@ -134,10 +137,7 @@ export default function VentaModal({ yo, equipo, hayClientes, turno = null, onCe
             </p>
           )}
         </div>
-        <div className="flex flex-col gap-2">
-          {!turno && <button className="boton" onClick={otraVenta}>Registrar otra venta</button>}
-          <button className={turno ? "boton" : "boton-fantasma"} style={turno ? undefined : { minHeight: 52 }} onClick={onCerrar}>Listo</button>
-        </div>
+        <button className="boton" onClick={onCerrar}>Listo</button>
       </Hoja>
     );
   }
@@ -192,16 +192,6 @@ export default function VentaModal({ yo, equipo, hayClientes, turno = null, onCe
                 <PanelCliente clientes={clientes} busqueda={busqueda} onBusqueda={setBusqueda}
                   onElegir={(id) => aplicar({ clienteElegido: true, clienteId: id })} />
               )}
-              {paso === p && p === "nota" && (
-                <div className="flex flex-col gap-2">
-                  <textarea className="campo" maxLength={200} placeholder="Ej. Pidió la máquina en 2, vuelve en 3 semanas" value={e.nota}
-                    onChange={(ev) => setE({ ...e, nota: ev.target.value })} aria-label="Nota de la venta" />
-                  <div className="flex gap-2">
-                    <button className="boton-fantasma flex-1" style={{ minHeight: 48 }} onClick={() => aplicar({ nota: "", notaHecha: true })}>Omitir</button>
-                    <button className="boton-chico flex-1" style={{ minHeight: 48 }} disabled={!e.nota.trim()} onClick={() => aplicar({ notaHecha: true })}>Continuar</button>
-                  </div>
-                </div>
-              )}
             </div>
           );
         })}
@@ -224,6 +214,12 @@ export default function VentaModal({ yo, equipo, hayClientes, turno = null, onCe
             </button>
           </div>
           {explicarMontoInvalido(e.monto) && <p role="alert" className="text-sm text-red-600">{explicarMontoInvalido(e.monto)}</p>}
+          {!turno && (conNota ? (
+            <textarea className="campo" maxLength={200} autoFocus placeholder="Ej. Pidió la máquina en 2, vuelve en 3 semanas" value={e.nota}
+              onChange={(ev) => setE({ ...e, nota: ev.target.value })} aria-label="Nota de la venta" />
+          ) : (
+            <button className="text-sm font-semibold underline self-start" onClick={() => setConNota(true)}>Agregar nota (opcional)</button>
+          ))}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
           <button className="boton" onClick={registrar} disabled={enviando || !montoNum}>{enviando ? "Registrando…" : turno ? "Cobrar turno" : "Registrar venta"}</button>
         </div>
