@@ -659,3 +659,9 @@ select.campo { background-position: right 20px center; padding-right: 46px; }
 .estado-cobro[data-e="PAID"] { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
 .estado-cobro[data-e="REQUESTED"] { background: color-mix(in srgb, var(--acento-vivo) 22%, transparent); }
 .estado-cobro[data-e="REJECTED"] { background: color-mix(in srgb, var(--peligro) 18%, transparent); color: var(--peligro); }
+
+/* Calendario de Ventas: número de cortes dentro de cada día */
+.celda-mov { gap: 1px; }
+.celda-mov .mini-n { font-size: 11px; font-weight: 700; line-height: 1; min-height: 11px; opacity: 0.8; }
+.celda-dia:disabled { opacity: 0.35; }
+.celda-dia .puntos { min-height: 5px; }

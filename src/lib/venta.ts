@@ -2,7 +2,8 @@ import type { MedioPago } from "./tipos";
 import { parsearMonto } from "./validacion";
 
 // Pasos del modal de nueva venta. Cada paso se desbloquea cuando el anterior está completo.
-export type Paso = "servicio" | "pago" | "cliente" | "nota" | "confirmar";
+// La nota ya no es un paso: es un campo opcional que se abre en la pantalla de confirmación.
+export type Paso = "servicio" | "pago" | "cliente" | "confirmar";
 
 export interface EstadoVenta {
   servicioId: string | null;
@@ -11,17 +12,16 @@ export interface EstadoVenta {
   medio: MedioPago | null;
   clienteElegido: boolean;  // "Sin cliente" también cuenta como elegido
   clienteId: string;
-  nota: string;
-  notaHecha: boolean;       // tocó "Continuar" u "Omitir"
+  nota: string;             // opcional, se escribe en la confirmación
 }
 
 export const ESTADO_INICIAL: EstadoVenta = {
-  servicioId: null, otroMonto: false, monto: "", medio: null, clienteElegido: false, clienteId: "", nota: "", notaHecha: false,
+  servicioId: null, otroMonto: false, monto: "", medio: null, clienteElegido: false, clienteId: "", nota: "",
 };
 
 export function pasosDeVenta(hayClientes: boolean, esTurno: boolean): Exclude<Paso, "confirmar">[] {
   if (esTurno) return ["pago"];
-  return ["servicio", "pago", ...(hayClientes ? (["cliente"] as const) : []), "nota"];
+  return ["servicio", "pago", ...(hayClientes ? (["cliente"] as const) : [])];
 }
 
 export function pasoCompleto(p: Exclude<Paso, "confirmar">, e: EstadoVenta): boolean {
@@ -29,7 +29,6 @@ export function pasoCompleto(p: Exclude<Paso, "confirmar">, e: EstadoVenta): boo
     case "servicio": return parsearMonto(e.monto) !== null && (e.servicioId !== null || e.otroMonto);
     case "pago": return e.medio !== null;
     case "cliente": return e.clienteElegido;
-    case "nota": return e.notaHecha;
   }
 }
 

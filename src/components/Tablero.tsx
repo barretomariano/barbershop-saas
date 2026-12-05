@@ -20,7 +20,6 @@ import type { Destino } from "@/lib/navegacion";
 import { Anillo, Cargando, EncabezadoHoja, Hoja, Icono } from "@/components/ui";
 import { Barra, BarraMeta, Tarjeta } from "@/components/capsulas";
 import { Desempeno, Flujo, Horarios, Recurrencia, Rentabilidad, ResumenMes, Tendencia, type VProps } from "@/components/widgetsVisuales";
-import WidgetCobros from "@/components/WidgetCobros";
 
 interface Props {
   zona: Zona; periodo: Periodo; offset?: number; yo: Membresia; equipo: Membresia[]; modulos: ModuloNegocio[]; irA: (d: Destino) => void; refresco?: number;
@@ -150,7 +149,7 @@ export default function Tablero({ zona, periodo, offset = 0, yo, equipo, modulos
 interface WProps { id: IdWidget; ancho: 1 | 2; zona: Zona; yo: Membresia; gestion: boolean; periodo: Periodo; offset: number; datos: Datos; nombre: (id: string) => string; irA: (d: Destino) => void; version: number }
 
 const VISUALES: Partial<Record<IdWidget, (p: VProps) => React.ReactElement>> = {
-  resumen_mes: ResumenMes, cobros: WidgetCobros, tendencia: Tendencia, horarios: Horarios, recurrencia: Recurrencia, rentabilidad: Rentabilidad, flujo: Flujo, desempeno: Desempeno,
+  resumen_mes: ResumenMes, tendencia: Tendencia, horarios: Horarios, recurrencia: Recurrencia, rentabilidad: Rentabilidad, flujo: Flujo, desempeno: Desempeno,
 };
 
 function Widget({ id, ancho, zona, yo, gestion, periodo, offset, datos, nombre, irA, version }: WProps) {

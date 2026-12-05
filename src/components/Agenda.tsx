@@ -299,11 +299,13 @@ function Calendario({ mes, fecha, hoy, conteo, pendientes, ventasPorDia, onMes, 
               const ventas = (ventasPorDia.get(d) ?? []).length;
               const porCerrar = pendientes.get(d) ?? 0;
               return (
-                <button key={d} className="celda-dia" data-hoy={d === hoy} data-nivel={nivelCarga(turnos, maximo)} aria-pressed={d === fecha}
+                <button key={d} className="celda-dia celda-mov" data-hoy={d === hoy} data-nivel={nivelCarga(turnos, maximo)} aria-pressed={d === fecha}
                   aria-label={`${numeroDelDia(d)}: ${turnos === 0 && ventas === 0 ? "sin movimientos" : `${turnos} turnos${ventas ? ` y ${ventas} ventas` : ""}`}`}
                   onClick={() => onDia(d)}>
                   <span>{numeroDelDia(d)}</span>
+                  <span className="mini-n" aria-hidden="true">{turnos > 0 ? turnos : ""}</span>
                   <span className="puntos">
+                    {Array.from({ length: Math.min(turnos, 3) }, (_, k) => <span key={k} className="punto" />)}
                     {porCerrar > 0 && <span className="punto" data-tipo="pendiente" />}
                     {turnos > 0 && ventas > 0 && <span className="punto" data-tipo="venta" />}
                   </span>
@@ -314,7 +316,7 @@ function Calendario({ mes, fecha, hoy, conteo, pendientes, ventasPorDia, onMes, 
           <div className="flex items-center justify-between text-xs" style={{ color: "var(--suave)" }}>
             <span className="flex items-center gap-1.5">Pocos
               {[1, 2, 3, 4].map((n) => <i key={n} className="leyenda-nivel" data-nivel={n} />)}
-              Muchos turnos</span>
+              Muchos turnos · el número y los puntos marcan los turnos del día</span>
             <span className="flex items-center gap-1.5"><i className="punto" data-tipo="pendiente" style={{ display: "inline-block" }} /> por cobrar</span>
           </div>
         </>

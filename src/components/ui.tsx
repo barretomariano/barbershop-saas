@@ -5,6 +5,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 // Íconos propios: trazo de 1.8 px, esquinas redondeadas, una sola familia visual.
 const TRAZOS = {
   inicio: "M4 11.2 12 4l8 7.2V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z",
+  ventas: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM14.5 9.5c-.4-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.7-2.5 1.8s1 1.6 2.5 1.9 2.5.8 2.5 1.9-1.1 1.8-2.5 1.8c-1.1 0-2.1-.4-2.5-1.2M12 6.8v1.5M12 15.7v1.5",
+  gasto: "M12 4.5v11M7.5 11.5l4.5 4.5 4.5-4.5M5 20h14",
   agenda: "M5 6.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1zM4 10.5h16M8.5 4v4M15.5 4v4",
   resumen: "M5 20V12M12 20V5M19 20v-5",
   ajustes: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5",

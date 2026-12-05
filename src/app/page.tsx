@@ -10,7 +10,8 @@ import type { DatosNegocio, Membresia, ModuloNegocio, PlanNegocio } from "@/lib/
 import Login from "@/components/Login";
 import NuevaClave from "@/components/NuevaClave";
 import PuestaEnMarcha from "@/components/PuestaEnMarcha";
-import Inicio from "@/components/Inicio";
+import VentasDia from "@/components/VentasDia";
+import Gastos from "@/components/Gastos";
 import AvisoCierre from "@/components/AvisoCierre";
 import Agenda from "@/components/Agenda";
 import ResumenHub from "@/components/ResumenHub";
@@ -19,15 +20,13 @@ import VentaModal, { type TurnoACobrar } from "@/components/VentaModal";
 import { Icono, type NombreIcono } from "@/components/ui";
 import { urlSoporte } from "@/lib/soporte";
 import { nombreCorto } from "@/lib/manifest";
-import { hayAvisoCobros } from "@/lib/cobros";
-import { leerVisto } from "@/lib/avisoCobros";
 import { mostrarBotonTurno, mostrarBotonVenta, pestanasVisibles, ubicar, type Destino, type SubAjustes, type SubResumen, type Tab } from "@/lib/navegacion";
 import { aplicarApariencia, CLAVE_MARCA, guardarLocal, leerMarcaLocal, leerPrefTema, marcaValida, MARCA_POR_DEFECTO, PREF_TEMA_POR_DEFECTO, serializarMarca, SUGERENCIAS, type Marca, type PrefTema } from "@/lib/tema";
 
 const COLUMNAS = "id,business_id,user_id,role,display_name,active,commission_model,commission_bps,commission_configured,fixed_monthly";
 const CLAVE_MONTOS = "montos-ocultos";
-const ICONO_TAB: Record<Tab, NombreIcono> = { inicio: "inicio", agenda: "agenda", resumen: "resumen", ajustes: "ajustes" };
-const TITULO_TAB: Record<Exclude<Tab, "inicio">, string> = { agenda: "Agenda", resumen: "Resumen", ajustes: "Ajustes" };
+const ICONO_TAB: Record<Tab, NombreIcono> = { ventas: "ventas", gastos: "gasto", agenda: "agenda", resumen: "resumen", ajustes: "ajustes" };
+const TITULO_TAB: Record<Exclude<Tab, "ventas">, string> = { gastos: "Gastos", agenda: "Agenda", resumen: "Resumen", ajustes: "Ajustes" };
 
 export default function Raiz() {
   if (!supabaseConfigurado()) return <SinConfigurar />;
@@ -59,7 +58,7 @@ function Panel({ userId }: { userId: string }) {
   const [equipo, setEquipo] = useState<Membresia[] | null>(null);
   const [negocio, setNegocio] = useState<DatosNegocio | null>(null);
   const [pausa, setPausa] = useState<string | null>(null); // nombre de la barbería si su cuenta está pausada
-  const [tab, setTab] = useState<Tab>("inicio");
+  const [tab, setTab] = useState<Tab>("ventas");
   const [subResumen, setSubResumen] = useState<SubResumen>("panorama");
   const [subAjustes, setSubAjustes] = useState<SubAjustes | null>(null);
   const [venta, setVenta] = useState<{ turno: TurnoACobrar | null } | null>(null);
@@ -144,34 +143,6 @@ function Panel({ userId }: { userId: string }) {
     document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", nombreCorto(negocio.nombre));
   }, [equipo, negocio, userId]);
 
-  // Punto de aviso en Resumen > Cobros: pedidos sin decidir (dueño/encargado) o decisiones nuevas (barbero).
-  const [avisoCobros, setAvisoCobros] = useState(false);
-  useEffect(() => {
-    const miembro = equipo?.find((m) => m.user_id === userId);
-    if (!miembro || pausa) return;
-    const sb = getSupabase();
-    const gestionar = miembro.role !== "BARBER";
-    let vivo = true;
-    const revisar = () => {
-      if (gestionar) {
-        void sb.from("payout_days").select("id", { count: "exact", head: true }).eq("business_id", miembro.business_id).eq("status", "REQUESTED")
-          .then((r) => { if (vivo) setAvisoCobros(hayAvisoCobros({ gestion: true, pedidos: r.count ?? 0, ultimaDecision: null, visto: null })); });
-      } else {
-        void sb.from("payout_days").select("decided_at").eq("barber_membership_id", miembro.id).not("decided_at", "is", null)
-          .order("decided_at", { ascending: false }).limit(1)
-          .then((r) => {
-            const ultima = (r.data as { decided_at: string }[] | null)?.[0]?.decided_at ?? null;
-            if (vivo) setAvisoCobros(hayAvisoCobros({ gestion: false, pedidos: 0, ultimaDecision: ultima, visto: leerVisto(miembro.business_id, userId) }));
-          });
-      }
-    };
-    revisar();
-    const cada = window.setInterval(revisar, 60_000);
-    const alVolver = () => { if (document.visibilityState === "visible") revisar(); };
-    document.addEventListener("visibilitychange", alVolver);
-    return () => { vivo = false; window.clearInterval(cada); document.removeEventListener("visibilitychange", alVolver); };
-  }, [equipo, userId, pausa, refresco, tab, subResumen]);
-
   if (equipo === null) return <Mensaje texto="Cargando…" />;
   const yo = equipo.find((m) => m.user_id === userId);
   if (!yo && pausa) return <CuentaPausada nombre={pausa} />;
@@ -190,9 +161,9 @@ function Panel({ userId }: { userId: string }) {
 
   const hayAgenda = negocio.modulos.includes("AGENDA");
   const hayClientes = negocio.modulos.includes("CLIENTES");
-  const pestanas = pestanasVisibles(negocio.modulos);
-  // Si se apagó el módulo de la pestaña abierta (Agenda), se vuelve al inicio.
-  const activa: Tab = pestanas.some((p) => p.id === tab) ? tab : "inicio";
+  const pestanas = pestanasVisibles(negocio.modulos, yo.role);
+  // Si se apagó el módulo de la pestaña abierta (Agenda), se vuelve a Ventas.
+  const activa: Tab = pestanas.some((p) => p.id === tab) ? tab : "ventas";
 
   function irA(d: Destino) {
     const u = ubicar(d, yo!.role, negocio!.modulos);
@@ -210,7 +181,7 @@ function Panel({ userId }: { userId: string }) {
     }
     setTab(t);
     if (t === "ajustes") setSubAjustes(null);
-    // Resumen siempre se abre en Panorama (y Panorama en "Hoy").
+    // Resumen siempre se abre en Panorama.
     if (t === "resumen") setSubResumen("panorama");
     window.scrollTo({ top: 0 });
     setCabOculta(false);
@@ -223,7 +194,7 @@ function Panel({ userId }: { userId: string }) {
     <>
       <main className="pantalla flex flex-col gap-5">
         <header className="cabecera" data-oculta={cabOculta ? "true" : undefined}>
-          {activa === "inicio" ? (
+          {activa === "ventas" ? (
             <div className="flex min-w-0 items-center gap-3">
               {negocio.logoVersion > 0 && (
                 <span className="logo-marco" style={{ width: 52, height: 52 }}>
@@ -247,11 +218,12 @@ function Panel({ userId }: { userId: string }) {
 
         {hayAgenda && activa !== "agenda" && <AvisoCierre negocio={yo.business_id} onVer={() => irA("agenda")} />}
 
-        {activa === "inicio" && <Inicio yo={yo} equipo={equipo} modulos={negocio.modulos} irA={irA} refresco={refresco} />}
+        {activa === "ventas" && <VentasDia yo={yo} equipo={equipo} refresco={refresco} />}
+        {activa === "gastos" && yo.role !== "BARBER" && <Gastos key={refresco} yo={yo} />}
         {activa === "agenda" && hayAgenda && (
           <Agenda yo={yo} equipo={equipo} hayClientes={hayClientes} refresco={refresco} abrirNuevo={nuevoTurno} onCobrar={(t) => setVenta({ turno: t })} />
         )}
-        {activa === "resumen" && <ResumenHub key={refresco} yo={yo} equipo={equipo} modulos={negocio.modulos} hayClientes={hayClientes} sub={subResumen} onSub={setSubResumen} irA={irA} avisoCobros={avisoCobros} />}
+        {activa === "resumen" && <ResumenHub key={refresco} yo={yo} equipo={equipo} modulos={negocio.modulos} hayClientes={hayClientes} sub={subResumen} onSub={setSubResumen} irA={irA} />}
         {activa === "ajustes" && (
           <AjustesHub yo={yo} equipo={equipo} negocio={negocio} sub={subAjustes} onSub={setSubAjustes} onCambio={cargar}
             pref={pref} marca={marca} onPref={setPref} onMarca={setMarca} />
@@ -275,7 +247,7 @@ function Panel({ userId }: { userId: string }) {
           {pestanas.map((p) => (
             <button key={p.id} className="nav-item" aria-current={activa === p.id ? "page" : undefined} onClick={() => irATab(p.id)}>
               <Icono nombre={ICONO_TAB[p.id]} tam={23} />
-              {p.texto}{p.id === "resumen" && avisoCobros && !pausa && <span className="aviso" aria-label="Novedades en Cobros" />}
+              {p.texto}
             </button>
           ))}
         </div>
