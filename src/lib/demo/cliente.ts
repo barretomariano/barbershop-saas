@@ -305,9 +305,31 @@ function rpc(nombre: string, a: Args): Resp {
       const id = registrarVenta({ barbero: String(a.p_barber_membership), monto: Number(a.p_amount), medio: String(a.p_payment), servicio: items[0]?.id ?? null, cliente: a.p_client as string | null, nota: a.p_note as string | null });
       const venta = db().sales.find((v) => v.id === id);
       if (venta && elegidos.length) venta.service_name = elegidos.map((x) => `${x.s!.name}${x.qty > 1 ? ` ×${x.qty}` : ""}`).join(" + ");
+      if (venta) venta.tip = Number(a.p_tip ?? 0);
       const turno = db().appointments.find((x) => x.id === a.p_appointment);
       if (turno) Object.assign(turno, { status: "PAID", sale_id: id });
       return ok(id);
+    }
+    case "resumen_propinas": {
+      const porPersona = new Map<string, number>();
+      for (const v of db().sales) {
+        if (v.status !== "VALID" || !v.tip || String(v.sold_at) < String(a.p_desde) || String(v.sold_at) >= String(a.p_hasta)) continue;
+        porPersona.set(String(v.barber_membership_id), (porPersona.get(String(v.barber_membership_id)) ?? 0) + Number(v.tip));
+      }
+      return ok([...porPersona].map(([barber_membership_id, total]) => ({ barber_membership_id, total })));
+    }
+    case "edit_sale": {
+      const v = db().sales.find((x) => x.id === a.p_sale);
+      if (v) {
+        const barbero = Math.round((Number(v.barber_amount) * Number(a.p_amount)) / Number(v.amount));
+        Object.assign(v, { amount: a.p_amount, barber_amount: barbero, local_amount: Number(a.p_amount) - barbero, payment_method: a.p_payment, tip: a.p_tip });
+      }
+      return ok();
+    }
+    case "edit_expense": {
+      const g = db().expenses.find((x) => x.id === a.p_expense);
+      if (g) Object.assign(g, { amount: a.p_amount, category: a.p_category, description: a.p_description });
+      return ok();
     }
     case "set_sale_settings":
       Object.assign(db().businesses[0], { payment_methods: a.p_methods, product_commission_bps: a.p_product_bps });

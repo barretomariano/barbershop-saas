@@ -1,14 +1,15 @@
 "use client";
 
+import { esquema } from "@/lib/esquema";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
-import { formatearARSReal } from "@/lib/dinero";
+import { formatearARS, formatearARSReal } from "@/lib/dinero";
 import { explicarMontoInvalido, parsearMonto } from "@/lib/validacion";
 import { MEDIOS_PAGO, TIPOS_ITEM, tipoDe, type Cliente, type MedioPago, type Membresia, type Servicio, type TipoItem } from "@/lib/tipos";
 import {
   ESTADO_INICIAL, pasoAlcanzable, pasoCompleto, pasosDeVenta, siguientePaso, ventaLista, tocarItem, restarItem, totalItems, type EstadoVenta, type ItemElegido, type Paso,
 } from "@/lib/venta";
-import { EncabezadoHoja, Hoja, Icono } from "@/components/ui";
+import { EncabezadoHoja, Hoja, Icono, Cifra } from "@/components/ui";
 
 // Datos de un turno que se está cobrando: el servicio y el cliente ya vienen definidos por el turno.
 export interface TurnoACobrar { id: string; cliente: string; servicio: string | null; servicioId: string | null; precio: number | null; barbero: string }
@@ -82,6 +83,7 @@ export default function VentaModal({ yo, equipo, hayClientes, mediosPago, porIte
     const nuevo = { ...e, ...cambio };
     setE(nuevo);
     setError(null);
+    (document.activeElement as HTMLElement | null)?.blur?.(); // al cambiar de paso, el teclado se cierra
     if (avanzar) setPaso(siguientePaso(pasos, nuevo));
   }
 
@@ -104,6 +106,11 @@ export default function VentaModal({ yo, equipo, hayClientes, mediosPago, porIte
     setError(null);
   }
 
+  const [propina, setPropina] = useState("");
+  const [otraPropina, setOtraPropina] = useState(false);
+  const conPropina = porItems && esquema.propinasYCorrecciones;
+  const propinaNum = propina === "" ? 0 : parsearMonto(propina);
+
   // El cartel de venta registrada se cierra solo a los 3 segundos.
   // (onCerrar viaja por una ref para que un redibujado del padre no reinicie la cuenta.)
   const cerrarRef = useRef(onCerrar);
@@ -115,7 +122,7 @@ export default function VentaModal({ yo, equipo, hayClientes, mediosPago, porIte
   }, [resultado]);
 
   async function registrar() {
-    if (!montoNum || !e.medio || enviando) return;
+    if (!montoNum || !e.medio || enviando || propinaNum === null) return;
     setEnviando(true);
     setError(null);
     const sb = getSupabase();
@@ -130,7 +137,7 @@ export default function VentaModal({ yo, equipo, hayClientes, mediosPago, porIte
     const comunes = { p_business: yo.business_id, p_barber_membership: barbero, p_amount: montoNum, p_payment: e.medio,
       p_idempotency_key: clave.current, p_client: e.clienteId || null, p_note: e.nota.trim() || null };
     const { data: id, error: err } = porItems
-      ? await sb.rpc("register_ticket", { ...comunes, p_items: e.items, p_appointment: turno?.id ?? null })
+      ? await sb.rpc("register_ticket", { ...comunes, p_items: e.items, p_appointment: turno?.id ?? null, ...(conPropina ? { p_tip: propinaNum } : {}) })
       : await sb.rpc("register_sale", { ...comunes, p_service: e.items[0]?.id ?? null });
     if (err) { setError(err.message); setEnviando(false); return; }
     const { data: venta } = await sb.from("sales").select("amount,barber_amount,local_amount").eq("id", id).single();
@@ -149,7 +156,7 @@ export default function VentaModal({ yo, equipo, hayClientes, mediosPago, porIte
             <Icono nombre="check" tam={34} />
           </span>
           <p className="texto-suave text-sm">Venta registrada</p>
-          <p className="monto text-5xl">{formatearARSReal(resultado.amount)}</p>
+          <Cifra max={48} texto={formatearARSReal(resultado.amount)} />
           {resultado.barber_amount !== null && resultado.local_amount !== null && (
             <p className="texto-suave text-sm">
               {gestion ? `Barbero ${formatearARSReal(resultado.barber_amount)} · Local ${formatearARSReal(resultado.local_amount)}` : `Te corresponden ${formatearARSReal(resultado.barber_amount)}`}
@@ -227,13 +234,13 @@ export default function VentaModal({ yo, equipo, hayClientes, mediosPago, porIte
       {paso === "confirmar" && listo && montoNum !== null && (
         <div className="mt-4 flex flex-col gap-3">
           <div className="flex items-end justify-between gap-3 rounded-[24px] p-4" style={{ background: "var(--sup-2)" }}>
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="texto-suave text-xs font-semibold">Total a cobrar</p>
               {editandoMonto ? (
                 <input className="campo mt-1 text-xl" style={{ width: 170 }} inputMode="numeric" autoFocus value={e.monto}
-                  onChange={(ev) => setE({ ...e, monto: ev.target.value })} onBlur={() => { if (montoNum) setEditandoMonto(false); }} aria-label="Monto cobrado" />
+                  onChange={(ev) => setE({ ...e, monto: ev.target.value })} aria-label="Monto cobrado" />
               ) : (
-                <p className="monto text-4xl">{formatearARSReal(montoNum)}</p>
+                <Cifra max={36} texto={formatearARSReal(montoNum)} />
               )}
             </div>
             <button className="boton-fantasma inline-flex items-center gap-2" onClick={() => setEditandoMonto((v) => !v)}>
@@ -241,6 +248,21 @@ export default function VentaModal({ yo, equipo, hayClientes, mediosPago, porIte
             </button>
           </div>
           {explicarMontoInvalido(e.monto) && <p role="alert" className="text-sm text-red-600">{explicarMontoInvalido(e.monto)}</p>}
+          {conPropina && (
+            <div className="flex flex-col gap-2">
+              <p className="texto-suave text-xs font-semibold">Propina (aparte, sin comisión)</p>
+              <div className="flex flex-wrap gap-2">
+                {["", "500", "1000", "2000"].map((v) => (
+                  <button key={v} type="button" className="chip" aria-pressed={!otraPropina && propina === v} onClick={() => { setPropina(v); setOtraPropina(false); }}>
+                    {v ? formatearARS(Number(v)) : "Sin"}
+                  </button>
+                ))}
+                <button type="button" className="chip" aria-pressed={otraPropina} onClick={() => { setPropina(""); setOtraPropina(true); }}>Otra</button>
+              </div>
+              {otraPropina && <input className="campo" inputMode="numeric" autoFocus placeholder="$ 0" value={propina} onChange={(ev) => setPropina(ev.target.value)} aria-label="Monto de la propina" />}
+              {propinaNum === null && <p role="alert" className="text-sm text-red-600">Escribí la propina en pesos, sin decimales.</p>}
+            </div>
+          )}
           {!turno && (conNota ? (
             <textarea className="campo" maxLength={200} autoFocus placeholder="Ej. Pidió la máquina en 2, vuelve en 3 semanas" value={e.nota}
               onChange={(ev) => setE({ ...e, nota: ev.target.value })} aria-label="Nota de la venta" />
@@ -248,7 +270,7 @@ export default function VentaModal({ yo, equipo, hayClientes, mediosPago, porIte
             <button className="text-sm font-semibold underline self-start" onClick={() => setConNota(true)}>Agregar nota (opcional)</button>
           ))}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <button className="boton" onClick={registrar} disabled={enviando || !montoNum}>{enviando ? "Registrando…" : turno ? "Cobrar turno" : "Registrar venta"}</button>
+          <button className="boton" onClick={registrar} disabled={enviando || !montoNum || propinaNum === null}>{enviando ? "Registrando…" : turno ? "Cobrar turno" : "Registrar venta"}</button>
         </div>
       )}
       {paso !== "confirmar" && error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
@@ -310,7 +332,7 @@ function PanelItems({ catalogo, e, porItems, medios, total, montoInvalido, onIte
       {(soloMonto || (e.otroMonto && e.items.length === 0)) && (
         <div className="flex flex-col gap-2">
           {soloMonto && <p className="texto-suave text-sm">Todavía no hay servicios cargados: ingresá el monto a mano.</p>}
-          <input className="campo text-2xl" inputMode="numeric" placeholder="$ 0" autoFocus value={e.monto}
+          <input className="campo text-2xl" inputMode="numeric" placeholder="$ 0" autoFocus={!soloMonto} value={e.monto}
             onChange={(ev) => onMonto(ev.target.value)} aria-label="Monto cobrado" />
           {montoInvalido && <p role="alert" className="text-sm text-red-600">{montoInvalido}</p>}
           <button className="boton-chico" style={{ minHeight: 48 }} disabled={total === null} onClick={onContinuar}>Continuar</button>

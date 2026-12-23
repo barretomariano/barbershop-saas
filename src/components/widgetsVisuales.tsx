@@ -1,5 +1,6 @@
 "use client";
 
+import { Cifra } from "@/components/ui";
 import { useMemo } from "react";
 import { formatearARS } from "@/lib/dinero";
 import { acumuladoMes, armarSerie, desdeDias, desdeGastos, desdeHoras, desempeno, margenPct, matrizCalor, mesesRecientes, planSerie, resumenRecurrencia, textoMejorHorario, type FilaValor } from "@/lib/series";
@@ -72,7 +73,7 @@ export function ResumenMes({ yo, gestion, ancho, version, irA }: VProps) {
     <Tarjeta titulo={titulo} ancho={ancho} ir={() => irA("ventas")}>
       <TiraMeses meses={mesesRecientes(filas, hoy, 6)} />
       <p className="texto-suave mt-1 text-sm">{gestion ? "Este mes la barbería vendió" : "Este mes vendiste"}</p>
-      <p className="monto text-[34px] leading-none">{formatearARS(actual)}</p>
+      <Cifra max={34} texto={formatearARS(actual)} />
       <p className="texto-suave text-sm">
         {v.direccion === "sin-base" ? "Todavía no hay un mes anterior para comparar." : `${dif >= 0 ? formatearARS(dif) + " más" : formatearARS(-dif) + " menos"} que a esta altura del mes pasado.`}
       </p>
@@ -152,11 +153,11 @@ export function Recurrencia({ yo, gestion, ancho, version, irA }: VProps) {
           <Barra pct={r.pctVuelven} />
           <div className="mt-1 grid grid-cols-2 gap-2">
             <div className="rounded-[20px] p-3" style={{ background: "var(--sup-2)" }}>
-              <p className="monto text-xl">{r.intervalo === null ? "—" : `${String(r.intervalo).replace(".", ",")} días`}</p>
+              <Cifra max={20} texto={r.intervalo === null ? "—" : `${String(r.intervalo).replace(".", ",")} días`} />
               <p className="texto-suave text-xs">entre una visita y la siguiente</p>
             </div>
             <div className="rounded-[20px] p-3" style={{ background: "var(--sup-2)" }}>
-              <p className="monto text-xl">{r.dormidos}</p>
+              <Cifra max={20} texto={String(r.dormidos)} />
               <p className="texto-suave text-xs">{r.dormidos === 1 ? "cliente no vuelve" : "clientes no vuelven"} hace más de 45 días</p>
             </div>
           </div>
@@ -230,7 +231,7 @@ export function Flujo({ yo, periodo, ancho, version, irA, ancla, rotulo }: VProp
   const encabezado = (
     <>
       <p className="texto-suave text-sm">{rotulo ? `${rotulo[0].toUpperCase()}${rotulo.slice(1)}` : periodo === "hoy" ? "Hoy" : `Lo que va ${nombreDe(periodo, rotulo)}`}, al local le quedó</p>
-      <p className="monto text-[30px] leading-none" style={{ color: neto < 0 ? "var(--peligro)" : undefined }}>{formatearARS(neto)}</p>
+      <Cifra max={30} texto={formatearARS(neto)} color={neto < 0 ? "var(--peligro)" : undefined} />
       <p className="texto-suave text-xs">{formatearARS(totalLocal)} de ventas para el local menos {formatearARS(totalGastos)} de gastos.</p>
     </>
   );
@@ -276,7 +277,7 @@ export function Desempeno({ yo, periodo, ancho, version, irA, ancla, rotulo }: V
 function Dato({ valor, texto, extra }: { valor: string; texto: string; extra?: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1 rounded-[22px] p-3" style={{ background: "var(--sup-2)" }}>
-      <p className="monto text-2xl leading-none">{valor}</p>
+      <Cifra max={24} texto={valor} />
       <p className="texto-suave text-xs">{texto}</p>
       {extra}
     </div>

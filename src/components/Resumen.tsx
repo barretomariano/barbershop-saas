@@ -1,5 +1,8 @@
 "use client";
 
+import Movimiento, { type Mov } from "@/components/Movimiento";
+import Propinas from "@/components/Propinas";
+import { Cifra } from "@/components/ui";
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { formatearARS, formatearHora } from "@/lib/dinero";
@@ -17,6 +20,7 @@ export default function Resumen({ yo, equipo }: Props) {
   const [filas, setFilas] = useState<FilaResumenVentas[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mov, setMov] = useState<Mov | null>(null);
   const puedeAnular = yo.role === "OWNER"; // solo el dueño anula ventas
 
   const [version, setVersion] = useState(0);
@@ -39,12 +43,6 @@ export default function Resumen({ yo, equipo }: Props) {
   const paraLocal = filas.reduce((s, f) => s + f.para_local, 0);
   const nombre = (id: string) => equipo.find((m) => m.id === id)?.display_name ?? "—";
 
-  async function anular(id: string) {
-    const motivo = window.prompt("Motivo de la anulación:");
-    if (!motivo) return;
-    const { error: e } = await getSupabase().rpc("cancel_sale", { p_sale: id, p_reason: motivo });
-    if (e) setError(e.message); else recargar();
-  }
 
   const porBarbero = equipo
     .map((m) => {
@@ -57,19 +55,22 @@ export default function Resumen({ yo, equipo }: Props) {
     <section className="flex flex-col gap-4">
       <SelectorPeriodo valor={sel} onCambio={(n) => { setCargando(true); setSel(n); }} />
 
+      {mov && <Movimiento mov={mov} rol={yo.role} onCerrar={() => setMov(null)} onCambio={recargar} />}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {cargando ? <p className="texto-suave">Cargando…</p> : (
         <>
           <div className="cap cap-color flex flex-col gap-3">
             <div>
               <p className="titulo-tarjeta">Vendido</p>
-              <p className="monto">{formatearARS(total)}</p>
+              <Cifra max={48} texto={formatearARS(total)} />
             </div>
             <div className="flex gap-6">
-              <div><p className="texto-suave text-xs">{yo.role === "BARBER" ? "Tu ganancia" : "Para barberos"}</p><p className="monto text-xl">{formatearARS(paraBarbero)}</p></div>
-              {yo.role !== "BARBER" && <div><p className="texto-suave text-xs">Para el local</p><p className="monto text-xl">{formatearARS(paraLocal)}</p></div>}
+              <div className="min-w-0 flex-1"><p className="texto-suave text-xs">{yo.role === "BARBER" ? "Tu ganancia" : "Para barberos"}</p><Cifra max={20} texto={formatearARS(paraBarbero)} /></div>
+              {yo.role !== "BARBER" && <div className="min-w-0 flex-1"><p className="texto-suave text-xs">Para el local</p><Cifra max={20} texto={formatearARS(paraLocal)} /></div>}
             </div>
           </div>
+
+          <Propinas negocio={yo.business_id} equipo={equipo} version={version} rangos={[{ etiqueta: "Del período", ...rangoPeriodo(sel.periodo, anclaDe(sel.periodo, sel.offset)) }]} />
 
           {yo.role !== "BARBER" && porBarbero.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -100,12 +101,12 @@ export default function Resumen({ yo, equipo }: Props) {
                   <li key={v.id} className="fila-ajuste" style={{ cursor: "default", alignItems: "flex-start" }}>
                     <span className="flex min-w-0 flex-1 flex-col" style={v.status === "CANCELED" ? { textDecoration: "line-through", opacity: 0.55 } : undefined}>
                       <span className="truncate font-semibold">{v.service_name ?? "Sin servicio"}</span>
-                      <span className="texto-suave text-xs">{formatearHora(v.sold_at)} · {nombre(v.barber_membership_id)} · {MEDIOS_PAGO.find((x) => x.valor === v.payment_method)?.etiqueta ?? v.payment_method}</span>
+                      <span className="texto-suave text-xs">{formatearHora(v.sold_at)} · {nombre(v.barber_membership_id)} · {MEDIOS_PAGO.find((x) => x.valor === v.payment_method)?.etiqueta ?? v.payment_method}{v.tip ? ` · propina ${formatearARS(v.tip)}` : ""}</span>
                       {v.status === "CANCELED" && <span className="text-xs">Anulada: {v.cancel_reason}</span>}
                     </span>
                     <span className="flex flex-col items-end gap-1">
                       <span className="monto text-lg">{formatearARS(v.amount)}</span>
-                      {puedeAnular && v.status === "VALID" && <button className="text-xs underline texto-suave" onClick={() => anular(v.id)}>Anular</button>}
+                      {puedeAnular && v.status === "VALID" && <button className="chip" onClick={() => setMov({ tipo: "venta", v })}>Editar</button>}
                     </span>
                   </li>
                 ))}
@@ -123,7 +124,7 @@ async function pedirDatos(periodo: Periodo, offset: number, negocio: string): Pr
   const sb = getSupabase();
   const [lista, resumen] = await Promise.all([
     sb.from("sales")
-      .select("id,barber_membership_id,service_name,amount,payment_method,sold_at,commission_model,commission_bps,barber_amount,local_amount,status,cancel_reason")
+      .select("*")
       .eq("business_id", negocio)
       .gte("sold_at", desde).lt("sold_at", hasta)
       .order("sold_at", { ascending: false }).limit(MAX_LISTA),

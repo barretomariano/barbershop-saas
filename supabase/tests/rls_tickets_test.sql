@@ -45,3 +45,15 @@ select public.register_ticket('10000000-0000-0000-0000-000000000001', '20000000-
   '40000000-0000-0000-0000-000000000003', '[{"id":"30000000-0000-0000-0000-000000000003"}]');
 select pg_temp.esperar('Comisión por producto configurable',
   (select (amount, barber_amount) = (4000, 400) from public.sales where idempotency_key = '40000000-0000-0000-0000-000000000003'));
+select public.register_ticket('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002', 'EFECTIVO',
+  '40000000-0000-0000-0000-000000000009', '[{"id":"30000000-0000-0000-0000-000000000001"},{"id":"30000000-0000-0000-0000-000000000002"}]', p_tip => 2000);
+select pg_temp.esperar('La propina no entra en la venta ni en la comisión',
+  (select (amount, barber_amount, tip) = (15000, 7500, 2000) from public.sales where idempotency_key = '40000000-0000-0000-0000-000000000009'));
+select pg_temp.esperar('Resumen de propinas', (select total = 2000 from public.resumen_propinas('10000000-0000-0000-0000-000000000001', now() - interval '1 day', now() + interval '1 day')));
+select public.edit_sale((select id from public.sales where idempotency_key = '40000000-0000-0000-0000-000000000009'), 12000, 'EFECTIVO', 500);
+select pg_temp.esperar('El dueño corrige montos y el reparto sigue en proporción',
+  (select (amount, barber_amount, local_amount, tip) = (12000, 6000, 6000, 500) from public.sales where idempotency_key = '40000000-0000-0000-0000-000000000009'));
+select pg_temp.esperar('Los renglones siguen sumando',
+  (select sum(i.amount) = 12000 and sum(i.local_amount) = 6000 from public.sale_items i join public.sales s on s.id = i.sale_id where s.idempotency_key = '40000000-0000-0000-0000-000000000009'));
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select pg_temp.esperar('El barbero no puede cambiar montos', pg_temp.falla($q$select public.edit_sale((select id from public.sales limit 1), 1, 'EFECTIVO', 0)$q$));

@@ -54,6 +54,7 @@ export interface Venta {
   local_amount: number;
   status: "VALID" | "CANCELED";
   cancel_reason: string | null;
+  tip?: number; // sin la migración 18 no existe
 }
 
 export type CategoriaGasto = "ALQUILER" | "SERVICIOS" | "INSUMOS" | "SUELDOS" | "IMPUESTOS" | "OTROS";

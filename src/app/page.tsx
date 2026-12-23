@@ -1,5 +1,6 @@
 "use client";
 
+import { esquema } from "@/lib/esquema";
 import { urlLogo } from "@/lib/marca";
 import { INICIAL_CABECERA, siguienteCabecera } from "@/lib/cabecera";
 import { setMontosOcultos } from "@/lib/dinero";
@@ -281,7 +282,7 @@ async function cargarDatos(userId: string): Promise<{ equipo: Membresia[]; negoc
     return { equipo: filas, negocio: null, marca: null, pausa: nombre };
   }
 
-  const [{ data: b }, { data: mods }, { data: colores, error: errColores }, { data: marcaFila }, { data: cobro, error: errCobro }] = await Promise.all([
+  const [{ data: b }, { data: mods }, { data: colores, error: errColores }, { data: marcaFila }, { data: cobro, error: errCobro }, { error: errPropinas }] = await Promise.all([
     sb.from("businesses").select("name,plan,setup_completed_at").eq("id", mia.business_id).single(),
     sb.from("business_modules").select("module,enabled").eq("business_id", mia.business_id),
     // Aparte: si todavía no existen las columnas (migración 13), solo falla esta consulta y se prueba con el color viejo (migración 9).
@@ -290,6 +291,7 @@ async function cargarDatos(userId: string): Promise<{ equipo: Membresia[]; negoc
     sb.from("businesses").select("slug,logo_version").eq("id", mia.business_id).maybeSingle(),
     // Migración 17: medios de pago, comisión de productos y venta por ítems.
     sb.from("businesses").select("payment_methods,product_commission_bps").eq("id", mia.business_id).maybeSingle(),
+    sb.from("sales").select("tip").eq("business_id", mia.business_id).limit(1),
   ]);
   const c = colores as { primary_color: unknown; secondary_color: unknown } | null;
   let marcaDb = errColores ? null : marcaValida(c?.primary_color, c?.secondary_color);
@@ -300,6 +302,7 @@ async function cargarDatos(userId: string): Promise<{ equipo: Membresia[]; negoc
     marcaDb = SUGERENCIAS.find((x) => x.id === id)?.marca ?? null;
   }
   const marca = marcaFila as { slug: string | null; logo_version: number } | null;
+  esquema.propinasYCorrecciones = !errPropinas;
   const medios = cobro as { payment_methods?: MedioPago[]; product_commission_bps?: number } | null;
   const fila = b as { name: string; plan: PlanNegocio; setup_completed_at: string | null } | null;
   const modulos = ((mods as { module: ModuloNegocio; enabled: boolean }[]) ?? []).filter((m) => m.enabled).map((m) => m.module);

@@ -106,11 +106,12 @@ export function variablesDeMarca(marca: Marca, tema: Tema): Record<string, strin
     "--par": legible(s, tema, 3),
     "--par-vivo": parVivo,
     "--sobre-par": tintaSobre(parVivo),
+    "--fondo-alto": tema === "oscuro" ? FONDO_OSCURO : arriba, // color del borde superior: cabecera y barra del sistema
     "--fondo-claro": `linear-gradient(168deg, ${arriba} 0%, ${FONDO_CLARO} 46%, ${abajo} 100%)`,
   };
 }
 
-function colorBarra(tema: Tema): string { return tema === "oscuro" ? FONDO_OSCURO : FONDO_CLARO.toLowerCase(); }
+function colorBarra(tema: Tema, marca: Marca): string { return variablesDeMarca(marca, tema)["--fondo-alto"]; }
 
 // Aplica tema y colores al documento. Seguro de llamar en el navegador; no hace nada en el servidor.
 export function aplicarApariencia(pref: PrefTema, marca: Marca): Tema {
@@ -121,7 +122,7 @@ export function aplicarApariencia(pref: PrefTema, marca: Marca): Tema {
   raiz.dataset.tema = tema;
   for (const [k, v] of Object.entries(variablesDeMarca(marca, tema))) raiz.style.setProperty(k, v);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", colorBarra(tema));
+  if (meta) meta.setAttribute("content", colorBarra(tema, marca));
   // Se guardan los valores ya calculados para que el próximo arranque pinte el color correcto antes de cargar React.
   try {
     window.localStorage.setItem(CLAVE_VARIABLES, JSON.stringify({ claro: variablesDeMarca(marca, "claro"), oscuro: variablesDeMarca(marca, "oscuro") }));
@@ -146,4 +147,4 @@ export function guardarLocal(clave: string, valor: string): void {
 
 // Script que corre antes de pintar para que no haya parpadeo de colores al abrir la app.
 const POR_DEFECTO = { claro: variablesDeMarca(MARCA_POR_DEFECTO, "claro"), oscuro: variablesDeMarca(MARCA_POR_DEFECTO, "oscuro") };
-export const SCRIPT_INICIAL = `(function(){try{var p=localStorage.getItem("${CLAVE_TEMA}");var o=p==="oscuro"||(p==="auto"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var t=o?"oscuro":"claro";var V=null;try{V=JSON.parse(localStorage.getItem("${CLAVE_VARIABLES}"))}catch(e){}var D=${JSON.stringify(POR_DEFECTO)};var v=(V&&V[t])||D[t];var r=document.documentElement;r.dataset.tema=t;for(var k in v){r.style.setProperty(k,v[k])}var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",o?"${FONDO_OSCURO}":"${FONDO_CLARO.toLowerCase()}");}catch(e){}})();`;
+export const SCRIPT_INICIAL = `(function(){try{var p=localStorage.getItem("${CLAVE_TEMA}");var o=p==="oscuro"||(p==="auto"&&window.matchMedia("(prefers-color-scheme: dark)").matches);var t=o?"oscuro":"claro";var V=null;try{V=JSON.parse(localStorage.getItem("${CLAVE_VARIABLES}"))}catch(e){}var D=${JSON.stringify(POR_DEFECTO)};var v=(V&&V[t])||D[t];var r=document.documentElement;r.dataset.tema=t;for(var k in v){r.style.setProperty(k,v[k])}var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",v["--fondo-alto"]||(o?"${FONDO_OSCURO}":"${FONDO_CLARO.toLowerCase()}"));}catch(e){}})();`;

@@ -17,7 +17,7 @@ import {
   type IdWidget, type Zona,
 } from "@/lib/widgets";
 import type { Destino } from "@/lib/navegacion";
-import { Anillo, Cargando, EncabezadoHoja, Hoja, Icono } from "@/components/ui";
+import { Anillo, Cargando, EncabezadoHoja, Hoja, Icono, Cifra } from "@/components/ui";
 import { Barra, BarraMeta, Tarjeta } from "@/components/capsulas";
 import { Desempeno, Flujo, Horarios, Recurrencia, Rentabilidad, ResumenMes, Tendencia, type VProps } from "@/components/widgetsVisuales";
 
@@ -171,7 +171,7 @@ function Widget({ id, ancho, zona, yo, gestion, periodo, offset, datos, nombre, 
     const titulo = zona === "inicio" ? "Ventas de hoy" : gestion ? "Ventas brutas" : "Vendiste";
     return (
       <Tarjeta titulo={titulo} ancho={ancho} tono="color" ir={() => irA("ventas")}>
-        <p className="monto">{formatearARS(vendido)}</p>
+        <Cifra max={48} texto={formatearARS(vendido)} />
         <p className="texto-suave text-sm">{cantidad} {cantidad === 1 ? "venta" : "ventas"}{cantidad > 0 ? ` · ${formatearARS(Math.round(vendido / cantidad))} cada una` : ""}</p>
         <span className="pill" data-signo={v.direccion}>{textoComparacion(v, periodo, pasado)}</span>
       </Tarjeta>
@@ -216,7 +216,7 @@ function Widget({ id, ancho, zona, yo, gestion, periodo, offset, datos, nombre, 
     if (!gestion) {
       return (
         <Tarjeta titulo="Tu ganancia" ancho={ancho} tono="tinta" ir={() => irA("ventas")}>
-          <p className="monto">{formatearARS(paraBarbero)}</p>
+          <Cifra max={48} texto={formatearARS(paraBarbero)} />
           <p className="texto-suave text-xs">De {formatearARS(vendido)} vendidos {NOM}</p>
         </Tarjeta>
       );
@@ -224,7 +224,7 @@ function Widget({ id, ancho, zona, yo, gestion, periodo, offset, datos, nombre, 
     if (zona === "inicio") {
       return (
         <Tarjeta titulo="Para el local" ancho={ancho} tono="tinta" ir={() => irA("ventas")}>
-          <p className="monto">{formatearARS(paraLocal)}</p>
+          <Cifra max={48} texto={formatearARS(paraLocal)} />
           <p className="texto-suave text-xs">Su parte de lo vendido hoy, antes de gastos</p>
         </Tarjeta>
       );
@@ -232,7 +232,7 @@ function Widget({ id, ancho, zona, yo, gestion, periodo, offset, datos, nombre, 
     const g = gananciaLocal({ vendido, paraLocal, gastos: gastosPeriodo, alquilerSilla: datos.fijos.alquiler, sueldos: datos.fijos.sueldos, incluirFijos: periodo === "mes" });
     return (
       <Tarjeta titulo="Ganancia neta" ancho={ancho} tono="tinta" ir={() => irA("gastos")}>
-        <p className="monto" style={{ color: g.neta < 0 ? "#ff9b8f" : undefined }}>{formatearARS(g.neta)}</p>
+        <Cifra max={48} texto={formatearARS(g.neta)} color={g.neta < 0 ? "#ff9b8f" : undefined} />
         <p className="texto-suave text-xs">Lo que queda en el local</p>
       </Tarjeta>
     );
@@ -282,7 +282,7 @@ function Widget({ id, ancho, zona, yo, gestion, periodo, offset, datos, nombre, 
     const n = datos.porCerrar.length;
     return (
       <Tarjeta titulo="Por cobrar" ancho={ancho} ir={() => irA("agenda")}>
-        <p className="monto text-5xl leading-none">{n}</p>
+        <Cifra max={48} texto={String(n)} />
         <p className="texto-suave text-sm">{n === 0 ? "Todo cobrado" : n === 1 ? "turno por cobrar" : "turnos por cobrar"}</p>
       </Tarjeta>
     );
@@ -316,7 +316,7 @@ function Widget({ id, ancho, zona, yo, gestion, periodo, offset, datos, nombre, 
   if (id === "ticket") {
     return (
       <Tarjeta titulo="Ticket promedio" ancho={ancho} ir={() => irA("ventas")}>
-        <p className="monto text-3xl">{cantidad ? formatearARS(Math.round(vendido / cantidad)) : "—"}</p>
+        <Cifra max={30} texto={cantidad ? formatearARS(Math.round(vendido / cantidad)) : "—"} />
         <p className="texto-suave text-xs">{cantidad} {cantidad === 1 ? "venta" : "ventas"} {NOM}</p>
       </Tarjeta>
     );

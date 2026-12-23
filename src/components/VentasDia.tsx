@@ -1,15 +1,17 @@
 "use client";
 
+import Movimiento, { puedeTocar, type Mov } from "@/components/Movimiento";
+import Propinas from "@/components/Propinas";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { formatearARS, formatearHora } from "@/lib/dinero";
-import { hoyAR } from "@/lib/periodos";
+import { hoyAR, rangoPeriodo } from "@/lib/periodos";
 import { celdasDelMes, mesDe, nivelCarga, nombreMes, numeroDelDia, rangoMes, sumarMeses } from "@/lib/calendario";
-import { fechaLarga, rangoDia, sumarDias } from "@/lib/turnos";
+import { fechaLarga, horaCorta, rangoDia, sumarDias } from "@/lib/turnos";
 import { movimientosPorDia, traerTodo, type MovDia } from "@/lib/ventasDia";
 import { CATEGORIAS_GASTO, MEDIOS_PAGO, type FilaResumenGastos, type FilaResumenVentas, type Gasto, type Membresia, type Venta } from "@/lib/tipos";
 import { Esqueleto, Tarjeta } from "@/components/capsulas";
-import { Icono } from "@/components/ui";
+import { Icono, Cifra } from "@/components/ui";
 
 interface Props { yo: Membresia; equipo: Membresia[]; refresco?: number }
 
@@ -31,6 +33,7 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
   const [filasG, setFilasG] = useState<FilaResumenGastos[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mov, setMov] = useState<Mov | null>(null);
   const [version, setVersion] = useState(0);
   const recargar = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -44,7 +47,7 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
     const sb = getSupabase();
     void Promise.all([
       sb.from("sales")
-        .select("id,barber_membership_id,service_name,amount,payment_method,sold_at,commission_model,commission_bps,barber_amount,local_amount,status,cancel_reason")
+        .select("*")
         .eq("business_id", yo.business_id).gte("sold_at", r.desde).lt("sold_at", r.hasta)
         .order("sold_at", { ascending: false }).limit(300),
       sb.rpc("resumen_ventas", { p_business: yo.business_id, p_desde: r.desde, p_hasta: r.hasta }),
@@ -104,12 +107,6 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
     .filter((x) => x.cantidad > 0);
 
   function elegir(d: string) { setCargando(true); setFecha(d); setMesVista(mesDe(d)); }
-  async function anular(id: string) {
-    const motivo = window.prompt("Motivo de la anulación:");
-    if (!motivo) return;
-    const { error: e } = await getSupabase().rpc("cancel_sale", { p_sale: id, p_reason: motivo });
-    if (e) setError(e.message); else recargar();
-  }
 
   const titulo = fecha === hoy ? "Hoy" : fecha === sumarDias(hoy, -1) ? "Ayer" : null;
 
@@ -130,24 +127,31 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
       )}
       {fecha !== hoy && !abierto && <button className="text-sm font-semibold underline self-center" onClick={() => elegir(hoy)}>Volver a hoy</button>}
 
+      {mov && <Movimiento mov={mov} rol={yo.role} onCerrar={() => setMov(null)} onCambio={recargar} />}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {cargando ? <><Esqueleto alto={150} /><Esqueleto alto={110} /></> : (
         <>
           <Tarjeta titulo={gestion ? "Entró" : "Vendiste"} tono="color">
-            <p className="monto">{formatearARS(entro)}</p>
+            <Cifra max={48} texto={formatearARS(entro)} />
             <p className="texto-suave text-sm">{cantidad} {cantidad === 1 ? "venta" : "ventas"}{cantidad > 0 ? ` · ${formatearARS(Math.round(entro / cantidad))} cada uno` : ""}</p>
           </Tarjeta>
 
           {gestion ? (
             <div className="grid grid-cols-2 gap-3">
-              <Tarjeta titulo="Salió" ancho={1}><p className="monto text-2xl">{formatearARS(salio)}</p><p className="texto-suave text-xs">gastos del día</p></Tarjeta>
-              <Tarjeta titulo="Para barberos" ancho={1}><p className="monto text-2xl">{formatearARS(paraBarbero)}</p><p className="texto-suave text-xs">comisiones</p></Tarjeta>
-              <Tarjeta titulo="Para el local" ancho={1}><p className="monto text-2xl">{formatearARS(paraLocal)}</p><p className="texto-suave text-xs">antes de gastos</p></Tarjeta>
-              <Tarjeta titulo="Queda en el local" ancho={1} tono="tinta"><p className="monto text-2xl">{formatearARS(paraLocal - salio)}</p><p className="texto-suave text-xs">después de gastos</p></Tarjeta>
+              <Tarjeta titulo="Salió" ancho={1}><Cifra max={24} texto={formatearARS(salio)} /><p className="texto-suave text-xs">gastos del día</p></Tarjeta>
+              <Tarjeta titulo="Para barberos" ancho={1}><Cifra max={24} texto={formatearARS(paraBarbero)} /><p className="texto-suave text-xs">comisiones</p></Tarjeta>
+              <Tarjeta titulo="Para el local" ancho={1}><Cifra max={24} texto={formatearARS(paraLocal)} /><p className="texto-suave text-xs">antes de gastos</p></Tarjeta>
+              <Tarjeta titulo="Queda en el local" ancho={1} tono="tinta"><Cifra max={24} texto={formatearARS(paraLocal - salio)} /><p className="texto-suave text-xs">después de gastos</p></Tarjeta>
             </div>
           ) : (
-            <Tarjeta titulo="Te corresponde" tono="tinta"><p className="monto text-3xl">{formatearARS(paraBarbero)}</p></Tarjeta>
+            <Tarjeta titulo="Te corresponde" tono="tinta"><Cifra max={30} texto={formatearARS(paraBarbero)} /></Tarjeta>
           )}
+
+          <Propinas negocio={yo.business_id} equipo={equipo} version={version + refresco} rangos={[
+            { etiqueta: fecha === hoy ? "Hoy" : "Ese día", ...rangoDia(fecha)! },
+            { etiqueta: "Semana", desde: rangoPeriodo("semana", new Date(rangoDia(fecha)!.desde)).desde, hasta: rangoDia(fecha)!.hasta },
+            { etiqueta: "Mes", desde: rangoPeriodo("mes", new Date(rangoDia(fecha)!.desde)).desde, hasta: rangoDia(fecha)!.hasta },
+          ]} />
 
           {gestion && porBarbero.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -174,8 +178,8 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
                 {ventas.map((v) => (
                   <li key={v.id} className="fila-ajuste" style={{ cursor: "default", alignItems: "flex-start" }}>
                     <span className="flex min-w-0 flex-1 flex-col" style={v.status === "CANCELED" ? { textDecoration: "line-through", opacity: 0.55 } : undefined}>
-                      <span className="truncate font-semibold">{formatearHora(v.sold_at)} · {v.service_name ?? "Sin servicio"}</span>
-                      <span className="texto-suave text-xs">{nombre(v.barber_membership_id)} · {etiquetaMedio(v.payment_method)}</span>
+                      <span className="truncate font-semibold">{v.service_name ?? "Sin servicio"}</span>
+                      <span className="texto-suave text-xs">{horaCorta(v.sold_at)} · {nombre(v.barber_membership_id)} · {etiquetaMedio(v.payment_method)}{v.tip ? ` · propina ${formatearARS(v.tip)}` : ""}</span>
                       <span className="texto-suave text-xs">
                         {gestion ? `Barbero ${formatearARS(v.barber_amount)} · Local ${formatearARS(v.local_amount)}` : `Te toca ${formatearARS(v.barber_amount)}`}
                       </span>
@@ -183,7 +187,7 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
                     </span>
                     <span className="flex flex-col items-end gap-1">
                       <span className="monto text-lg">{formatearARS(v.amount)}</span>
-                      {puedeAnular && v.status === "VALID" && <button className="text-xs underline texto-suave" onClick={() => anular(v.id)}>Anular</button>}
+                      {puedeAnular && v.status === "VALID" && <button className="chip" onClick={() => setMov({ tipo: "venta", v })}>Editar</button>}
                     </span>
                   </li>
                 ))}
@@ -202,7 +206,10 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
                         <span className="truncate font-semibold">{etiquetaCategoria(g.category)}</span>
                         <span className="texto-suave text-xs">{formatearHora(g.spent_at)}{g.description ? ` · ${g.description}` : ""}</span>
                       </span>
-                      <span className="monto text-lg">{formatearARS(g.amount)}</span>
+                      <span className="flex flex-col items-end gap-1">
+                        <span className="monto text-lg">{formatearARS(g.amount)}</span>
+                        {g.status === "VALID" && puedeTocar(yo.role, "gasto") && <button className="chip" onClick={() => setMov({ tipo: "gasto", g })}>Editar</button>}
+                      </span>
                     </li>
                   ))}
                 </ul>

@@ -54,7 +54,7 @@
 
 * { border-color: var(--linea); }
 
-html { background: var(--fondo); -webkit-tap-highlight-color: transparent; }
+html { background: var(--fondo-alto, var(--fondo)); -webkit-tap-highlight-color: transparent; }
 
 body {
   color: var(--texto);
@@ -533,7 +533,7 @@ select.campo { background-position: right 20px center; padding-right: 46px; }
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin: calc(-1 * (env(safe-area-inset-top, 0px) + 18px)) -18px 0;
   padding: calc(env(safe-area-inset-top, 0px) + 14px) 18px 12px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fondo) 66%, transparent), color-mix(in srgb, var(--fondo) 40%, transparent));
+  background: linear-gradient(180deg, var(--fondo-alto, var(--fondo)), color-mix(in srgb, var(--fondo-alto, var(--fondo)) 82%, transparent));
   backdrop-filter: blur(14px) saturate(1.6); -webkit-backdrop-filter: blur(14px) saturate(1.6);
   border-bottom: 1px solid var(--borde-vidrio);
   box-shadow: inset 0 -1px 0 var(--linea);
@@ -544,7 +544,7 @@ select.campo { background-position: right 20px center; padding-right: 46px; }
 /* Con la cabecera escondida queda una franja esmerilada detrás de la hora y la batería. */
 .barra-estado {
   position: fixed; top: 0; left: 0; right: 0; z-index: 19; height: env(safe-area-inset-top, 0px);
-  background: color-mix(in srgb, var(--fondo) 55%, transparent);
+  background: color-mix(in srgb, var(--fondo-alto, var(--fondo)) 82%, transparent);
   backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5);
   opacity: 0; transition: opacity 0.28s; pointer-events: none;
 }
@@ -672,3 +672,11 @@ select.campo { background-position: right 20px center; padding-right: 46px; }
   padding: 12px; border-radius: 22px; background: var(--sup-solida); border: 1px solid var(--linea);
   box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
 }
+
+.cifra { display: block; width: 100%; min-width: 0; container-type: inline-size; }
+.cifra > .monto { display: block; white-space: nowrap; line-height: 1.15; }
+:root[data-tema="claro"] { color-scheme: light; }
+:root[data-tema="oscuro"] { color-scheme: dark; }
+/* La ventana es opaca para que lo de atrás no se mezcle con los campos; la opción elegida se nota. */
+.hoja { background: var(--sup-solida); }
+.chip[aria-pressed="true"] { background: var(--tinta); border-color: transparent; color: var(--sobre-tinta); font-weight: 700; }

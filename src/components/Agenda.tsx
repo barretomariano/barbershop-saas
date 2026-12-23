@@ -1,5 +1,6 @@
 "use client";
 
+import Movimiento, { type Mov } from "@/components/Movimiento";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { hoyAR } from "@/lib/periodos";
@@ -35,7 +36,7 @@ async function cargar(yo: Membresia, mes: string, hayClientes: boolean): Promise
       ? sb.from("clients").select("id,business_id,name,phone,notes,active").eq("business_id", yo.business_id).eq("active", true).order("name")
       : Promise.resolve({ data: [], error: null }),
     rango
-      ? sb.from("sales").select("id,barber_membership_id,service_name,amount,payment_method,sold_at,commission_model,commission_bps,barber_amount,local_amount,status,cancel_reason")
+      ? sb.from("sales").select("*")
           .eq("business_id", yo.business_id).eq("status", "VALID").gte("sold_at", rango.desde).lt("sold_at", rango.hasta).order("sold_at").limit(1000)
       : Promise.resolve({ data: [], error: null }),
   ]);
@@ -57,6 +58,7 @@ export default function Agenda({ yo, equipo, hayClientes, onCobrar, refresco, ab
   const [agrupar, setAgrupar] = useState<"barbero" | "hora">("barbero");
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mov, setMov] = useState<Mov | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [version, setVersion] = useState(0);
   const recargar = useCallback(() => setVersion((v) => v + 1), []);
@@ -135,7 +137,7 @@ export default function Agenda({ yo, equipo, hayClientes, onCobrar, refresco, ab
     <TarjetaTurno key={t.id} t={t} gestion={gestion && !barberoActivo} nombre={nombre} onCobrar={() => cobrar(t)} onEditar={() => setModal({ modo: "editar", t })}
       onCambio={recargar} onError={setError} conFecha={conFecha} />
   );
-  const renderItem = (it: Item) => it.k === "turno" ? tarjeta(it.t) : <FilaVenta key={it.v.id} v={it.v} gestion={gestion && !barberoActivo} nombre={nombre} />;
+  const renderItem = (it: Item) => it.k === "turno" ? tarjeta(it.t) : <FilaVenta key={it.v.id} v={it.v} onEditar={yo.role === "OWNER" ? () => setMov({ tipo: "venta", v: it.v }) : undefined} gestion={gestion && !barberoActivo} nombre={nombre} />;
 
   // Dueño viendo a todos: el día se parte por barbero (o en una sola lista por hora, a elección).
   const porBarbero = gestion && !barberoActivo && agrupar === "barbero";
@@ -145,6 +147,7 @@ export default function Agenda({ yo, equipo, hayClientes, onCobrar, refresco, ab
 
   return (
     <section className="flex flex-col gap-4">
+      {mov && <Movimiento mov={mov} rol={yo.role} onCerrar={() => setMov(null)} onCambio={recargar} />}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       {datos.porCerrar.length > 0 && (
@@ -227,10 +230,10 @@ export default function Agenda({ yo, equipo, hayClientes, onCobrar, refresco, ab
   );
 }
 
-function FilaVenta({ v, gestion, nombre }: { v: Venta; gestion: boolean; nombre: (id: string) => string }) {
+function FilaVenta({ v, gestion, nombre, onEditar }: { v: Venta; onEditar?: () => void; gestion: boolean; nombre: (id: string) => string }) {
   const medio = MEDIOS_PAGO.find((m) => m.valor === v.payment_method)?.etiqueta ?? v.payment_method;
   return (
-    <div className="tarjeta flex items-center justify-between gap-3" style={{ padding: "14px 18px", borderStyle: "dashed" }}>
+    <div className="tarjeta flex items-center justify-between gap-3" style={{ padding: "14px 18px", borderStyle: "dashed" }} role={onEditar ? "button" : undefined} tabIndex={onEditar ? 0 : undefined} onClick={onEditar}>
       <div className="flex min-w-0 items-center gap-3">
         <span className="icono-caja"><Icono nombre="check" tam={18} /></span>
         <div className="min-w-0">

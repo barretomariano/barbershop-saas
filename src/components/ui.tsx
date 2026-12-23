@@ -65,7 +65,8 @@ export function Hoja({ titulo, onCerrar, children, ancho }: { titulo: string; on
     return () => {
       document.body.style.overflow = overflow;
       window.removeEventListener("keydown", tecla);
-      previo?.focus?.({ preventScroll: true });
+      // Devolver el foco a un campo de texto volvería a abrir el teclado.
+      if (previo && !previo.matches("input, textarea, select")) previo.focus?.({ preventScroll: true });
     };
   }, []);
 
@@ -177,4 +178,13 @@ export function BotonAccion({ texto, onClick, chico }: { texto: string; onClick:
 // Pie de un modal: acciones alineadas y siempre visibles.
 export function PieHoja({ children }: { children: ReactNode }) {
   return <div className="pie-hoja">{children}</div>;
+}
+
+// Cifra grande que nunca se sale de su tarjeta: se achica según su largo y el ancho disponible.
+export function Cifra({ texto, max, className = "", color }: { texto: string; max: number; className?: string; color?: string }) {
+  return (
+    <span className="cifra">
+      <span className={`monto ${className}`} style={{ fontSize: `min(${max}px, ${(100 / (Math.max(texto.length, 4) * 0.6)).toFixed(2)}cqi)`, color }}>{texto}</span>
+    </span>
+  );
 }

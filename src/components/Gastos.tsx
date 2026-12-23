@@ -1,5 +1,6 @@
 "use client";
 
+import Movimiento, { type Mov } from "@/components/Movimiento";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { formatearARS, formatearHora } from "@/lib/dinero";
@@ -8,7 +9,7 @@ import SelectorPeriodo, { type Seleccion } from "@/components/SelectorPeriodo";
 import { explicarMontoInvalido, parsearMonto } from "@/lib/validacion";
 import { CATEGORIAS_GASTO, type CategoriaGasto, type FilaResumenGastos, type FilaResumenVentas, type Gasto, type Membresia, type Proveedor } from "@/lib/tipos";
 import GastosAvanzados from "@/components/GastosAvanzados";
-import { BotonAccion, Campo, EncabezadoHoja, Fichas, Hoja, PieHoja } from "@/components/ui";
+import { BotonAccion, Campo, EncabezadoHoja, Fichas, Hoja, PieHoja, Cifra } from "@/components/ui";
 
 interface Props { yo: Membresia }
 
@@ -21,6 +22,7 @@ export default function Gastos({ yo }: Props) {
   const [totalGastos, setTotalGastos] = useState(0);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mov, setMov] = useState<Mov | null>(null);
 
   const [categoria, setCategoria] = useState<CategoriaGasto>("INSUMOS");
   const [monto, setMonto] = useState("");
@@ -97,15 +99,10 @@ export default function Gastos({ yo }: Props) {
     recargar();
   }
 
-  async function anular(id: string) {
-    const motivo = window.prompt("Motivo de la anulación:");
-    if (!motivo) return;
-    const { error: e } = await getSupabase().rpc("cancel_expense", { p_expense: id, p_reason: motivo });
-    if (e) setError(e.message); else recargar();
-  }
 
   return (
     <section className="flex flex-col gap-5">
+      {mov && <Movimiento mov={mov} rol={yo.role} onCerrar={() => setMov(null)} onCambio={recargar} />}
       <BotonAccion texto="Cargar gasto" onClick={() => setCargarGasto(true)} />
 
       <SelectorPeriodo valor={sel} onCambio={(n) => { setCargando(true); setSel(n); }} soloPeriodos={["hoy", "semana", "mes"]} />
@@ -161,7 +158,7 @@ export default function Gastos({ yo }: Props) {
                       <p className="texto-suave">{formatearHora(g.spent_at)}{g.description ? ` · ${g.description}` : ""}</p>
                       {g.status === "CANCELED" && <p className="text-xs">Anulado: {g.cancel_reason}</p>}
                     </div>
-                    {g.status === "VALID" && <button className="text-xs underline" onClick={() => anular(g.id)}>Anular</button>}
+                    {g.status === "VALID" && <button className="chip" onClick={() => setMov({ tipo: "gasto", g })}>Editar</button>}
                   </li>
                 ))}
               </ul>
@@ -179,7 +176,7 @@ function Dato({ titulo, valor }: { titulo: string; valor: string }) {
   return (
     <div className="tarjeta">
       <p className="texto-suave text-sm">{titulo}</p>
-      <p className="text-2xl font-semibold">{valor}</p>
+      <Cifra max={24} texto={valor} />
     </div>
   );
 }

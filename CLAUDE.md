@@ -75,3 +75,4 @@ Pendiente: sucursales y permisos configurables (plan Avanzado) y restricciones p
 - Catálogo en tres listas (`services.kind`: SERVICIO, ADICIONAL, PRODUCTO). La venta es un ticket (`register_ticket` + `sale_items`); precios desde la base. Sin la migración 17 la app usa el flujo anterior (`ventaPorItems`).
 - Ajustes > Medios de pago (solo dueño): medios aceptados y comisión por productos (por defecto 0%).
 - Instalación en Android: al iniciar sesión se pasa a `/b/<slug>/` (`lib/instalar.ts`); toda barbería tiene slug automático.
+- Migración 18: propinas (`sales.tip`, fuera de la venta y sin comisión) y correcciones del dueño (`edit_sale`, `edit_expense`, `components/Movimiento.tsx`; anula aun ventas liquidadas). Montos grandes con `Cifra` (ui.tsx) para que no se salgan. `--fondo-alto` une cabecera y barra del sistema.
