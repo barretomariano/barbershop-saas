@@ -70,3 +70,8 @@ Pendiente: sucursales y permisos configurables (plan Avanzado) y restricciones p
 - Legal: borradores en `public/terminos.html` y `public/privacidad.html` (con campos [entre corchetes] por completar; aún sin enlazar desde la app) y revisión en `docs/revision-legal.md`.
 - Pruebas SQL: `supabase/tests/*.sql` (11 archivos, 356 verificaciones) contra Postgres 16 real con `00_simular_supabase.sql`; la 15 tiene `rls_pausa_test.sql`.
 - Ajustes → Ayuda (todos los roles): `components/Ayuda.tsx`, botón verde "Contactar a soporte por WhatsApp" (clase `.boton-whatsapp`, mismo estilo en la pantalla "Cuenta pausada"). Usa `NEXT_PUBLIC_SOPORTE_WHATSAPP`; sin número, la sección avisa que no hay contacto disponible.
+
+## Feedback del 22 dic 2026 (migración 17)
+- Catálogo en tres listas (`services.kind`: SERVICIO, ADICIONAL, PRODUCTO). La venta es un ticket (`register_ticket` + `sale_items`); precios desde la base. Sin la migración 17 la app usa el flujo anterior (`ventaPorItems`).
+- Ajustes > Medios de pago (solo dueño): medios aceptados y comisión por productos (por defecto 0%).
+- Instalación en Android: al iniciar sesión se pasa a `/b/<slug>/` (`lib/instalar.ts`); toda barbería tiene slug automático.

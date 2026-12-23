@@ -4,7 +4,7 @@ import type { ModuloNegocio, Rol } from "./tipos";
 // encendido), Resumen (Panorama y Reportes) y Ajustes. Cobros ya no existe en la interfaz (las tablas siguen en la base).
 export type Tab = "ventas" | "gastos" | "agenda" | "resumen" | "ajustes";
 export type SubResumen = "panorama" | "reportes";
-export type SubAjustes = "marca" | "clientes" | "servicios" | "equipo" | "comisiones" | "horarios" | "modulos" | "metas" | "apariencia" | "historial" | "ayuda";
+export type SubAjustes = "marca" | "clientes" | "servicios" | "pagos" | "equipo" | "comisiones" | "horarios" | "modulos" | "metas" | "apariencia" | "historial" | "ayuda";
 
 // Todo lugar al que puede llevar un widget o un botón.
 // "inicio" y "cobros" se mantienen como destinos viejos: ahora llevan a Ventas.
@@ -13,7 +13,7 @@ export type Destino = "inicio" | "ventas" | "gastos" | "cobros" | "agenda" | Sub
 export interface Ubicacion { tab: Tab; sub: SubResumen | SubAjustes | null }
 
 const RESUMEN: SubResumen[] = ["panorama", "reportes"];
-const AJUSTES: SubAjustes[] = ["marca", "clientes", "servicios", "equipo", "comisiones", "horarios", "modulos", "metas", "apariencia", "historial", "ayuda"];
+const AJUSTES: SubAjustes[] = ["marca", "clientes", "servicios", "pagos", "equipo", "comisiones", "horarios", "modulos", "metas", "apariencia", "historial", "ayuda"];
 
 export function subResumenDisponibles(): SubResumen[] {
   return RESUMEN;
@@ -32,7 +32,7 @@ export function subAjustesDisponibles(rol: Rol, modulos: ModuloNegocio[]): SubAj
     if (s === "horarios") return hayAgenda && rol !== "BARBER";
     if (s === "apariencia" || s === "ayuda") return true;
     if (s === "servicios") return rol !== "BARBER";
-    if (s === "marca" || s === "equipo" || s === "comisiones" || s === "modulos" || s === "metas" || s === "historial") return rol === "OWNER";
+    if (s === "marca" || s === "pagos" || s === "equipo" || s === "comisiones" || s === "modulos" || s === "metas" || s === "historial") return rol === "OWNER";
     return false;
   });
 }

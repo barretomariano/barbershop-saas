@@ -135,7 +135,7 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
         <>
           <Tarjeta titulo={gestion ? "Entró" : "Vendiste"} tono="color">
             <p className="monto">{formatearARS(entro)}</p>
-            <p className="texto-suave text-sm">{cantidad} {cantidad === 1 ? "corte" : "cortes"}{cantidad > 0 ? ` · ${formatearARS(Math.round(entro / cantidad))} cada uno` : ""}</p>
+            <p className="texto-suave text-sm">{cantidad} {cantidad === 1 ? "venta" : "ventas"}{cantidad > 0 ? ` · ${formatearARS(Math.round(entro / cantidad))} cada uno` : ""}</p>
           </Tarjeta>
 
           {gestion ? (
@@ -158,7 +158,7 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
                     <span className="avatar" style={{ width: 38, height: 38, fontSize: 15 }}>{m.display_name.slice(0, 1).toUpperCase()}</span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate font-semibold">{m.display_name}</span>
-                      <span className="texto-suave text-xs">{c} {c === 1 ? "corte" : "cortes"} · vendió {formatearARS(vendido)}</span>
+                      <span className="texto-suave text-xs">{c} {c === 1 ? "venta" : "ventas"} · vendió {formatearARS(vendido)}</span>
                     </span>
                     <span className="flex flex-col items-end"><span className="texto-suave text-xs">le toca</span><span className="monto text-lg">{formatearARS(gana)}</span></span>
                   </li>
@@ -239,7 +239,7 @@ function CalendarioMovimientos({ mes, fecha, hoy, datos, gestion, onMes, onDia }
           const c = x?.cantidad ?? 0;
           return (
             <button key={d} className="celda-dia celda-mov" data-hoy={d === hoy} data-nivel={nivelCarga(c, maximo)} aria-pressed={d === fecha} disabled={esFuturo(d)}
-              aria-label={`${numeroDelDia(d)}: ${c === 0 ? "sin ventas" : `${c} cortes, ${formatearARS(x?.vendido ?? 0)}`}${gestion && x && x.gastado > 0 ? `, gastos ${formatearARS(x.gastado)}` : ""}`}
+              aria-label={`${numeroDelDia(d)}: ${c === 0 ? "sin ventas" : `${c} ventas, ${formatearARS(x?.vendido ?? 0)}`}${gestion && x && x.gastado > 0 ? `, gastos ${formatearARS(x.gastado)}` : ""}`}
               onClick={() => onDia(d)}>
               <span>{numeroDelDia(d)}</span>
               <span className="mini-n">{c > 0 ? c : ""}</span>
@@ -252,7 +252,7 @@ function CalendarioMovimientos({ mes, fecha, hoy, datos, gestion, onMes, onDia }
         })}
       </div>
       <div className="flex items-center justify-between text-xs" style={{ color: "var(--suave)" }}>
-        <span className="flex items-center gap-1.5"><i className="punto" style={{ display: "inline-block" }} /> hubo cortes (el número es la cantidad)</span>
+        <span className="flex items-center gap-1.5"><i className="punto" style={{ display: "inline-block" }} /> hubo ventas (el número es la cantidad)</span>
         {gestion && <span className="flex items-center gap-1.5"><i className="punto" data-tipo="pendiente" style={{ display: "inline-block" }} /> hubo gastos</span>}
       </div>
     </div>

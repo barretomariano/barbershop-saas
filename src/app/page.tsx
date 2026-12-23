@@ -5,8 +5,9 @@ import { INICIAL_CABECERA, siguienteCabecera } from "@/lib/cabecera";
 import { setMontosOcultos } from "@/lib/dinero";
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { getSupabase, supabaseConfigurado } from "@/lib/supabase";
-import type { DatosNegocio, Membresia, ModuloNegocio, PlanNegocio } from "@/lib/tipos";
+import { getSupabase, modoDemo, supabaseConfigurado } from "@/lib/supabase";
+import { MEDIOS_PAGO, type DatosNegocio, type MedioPago, type Membresia, type ModuloNegocio, type PlanNegocio } from "@/lib/tipos";
+import { pasarALinkPropio } from "@/lib/instalar";
 import Login from "@/components/Login";
 import NuevaClave from "@/components/NuevaClave";
 import PuestaEnMarcha from "@/components/PuestaEnMarcha";
@@ -143,6 +144,12 @@ function Panel({ userId }: { userId: string }) {
     document.querySelector<HTMLMetaElement>('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", nombreCorto(negocio.nombre));
   }, [equipo, negocio, userId]);
 
+  // La app se instala con el nombre y logo de la barbería solo desde su link propio: al entrar, se pasa a él.
+  const slug = negocio?.slug ?? null;
+  useEffect(() => {
+    if (slug && process.env.NODE_ENV === "production" && !modoDemo()) void pasarALinkPropio(slug);
+  }, [slug]);
+
   if (equipo === null) return <Mensaje texto="Cargando…" />;
   const yo = equipo.find((m) => m.user_id === userId);
   if (!yo && pausa) return <CuentaPausada nombre={pausa} />;
@@ -255,6 +262,7 @@ function Panel({ userId }: { userId: string }) {
 
       {venta && (
         <VentaModal yo={yo} equipo={equipo} hayClientes={hayClientes} turno={venta.turno}
+          mediosPago={negocio.mediosPago} porItems={negocio.ventaPorItems}
           onCerrar={() => setVenta(null)} onRegistrada={() => setRefresco((r) => r + 1)} />
       )}
     </>
@@ -273,13 +281,15 @@ async function cargarDatos(userId: string): Promise<{ equipo: Membresia[]; negoc
     return { equipo: filas, negocio: null, marca: null, pausa: nombre };
   }
 
-  const [{ data: b }, { data: mods }, { data: colores, error: errColores }, { data: marcaFila }] = await Promise.all([
+  const [{ data: b }, { data: mods }, { data: colores, error: errColores }, { data: marcaFila }, { data: cobro, error: errCobro }] = await Promise.all([
     sb.from("businesses").select("name,plan,setup_completed_at").eq("id", mia.business_id).single(),
     sb.from("business_modules").select("module,enabled").eq("business_id", mia.business_id),
     // Aparte: si todavía no existen las columnas (migración 13), solo falla esta consulta y se prueba con el color viejo (migración 9).
     sb.from("businesses").select("primary_color,secondary_color").eq("id", mia.business_id).maybeSingle(),
     // Igual: si falta la migración 11, la app sigue sin marca propia.
     sb.from("businesses").select("slug,logo_version").eq("id", mia.business_id).maybeSingle(),
+    // Migración 17: medios de pago, comisión de productos y venta por ítems.
+    sb.from("businesses").select("payment_methods,product_commission_bps").eq("id", mia.business_id).maybeSingle(),
   ]);
   const c = colores as { primary_color: unknown; secondary_color: unknown } | null;
   let marcaDb = errColores ? null : marcaValida(c?.primary_color, c?.secondary_color);
@@ -290,6 +300,7 @@ async function cargarDatos(userId: string): Promise<{ equipo: Membresia[]; negoc
     marcaDb = SUGERENCIAS.find((x) => x.id === id)?.marca ?? null;
   }
   const marca = marcaFila as { slug: string | null; logo_version: number } | null;
+  const medios = cobro as { payment_methods?: MedioPago[]; product_commission_bps?: number } | null;
   const fila = b as { name: string; plan: PlanNegocio; setup_completed_at: string | null } | null;
   const modulos = ((mods as { module: ModuloNegocio; enabled: boolean }[]) ?? []).filter((m) => m.enabled).map((m) => m.module);
   return {
@@ -303,6 +314,9 @@ async function cargarDatos(userId: string): Promise<{ equipo: Membresia[]; negoc
       modulos,
       slug: marca?.slug ?? null,
       logoVersion: marca?.logo_version ?? 0,
+      mediosPago: medios?.payment_methods?.length ? medios.payment_methods : MEDIOS_PAGO.map((m) => m.valor),
+      comisionProductosBps: medios?.product_commission_bps ?? 0,
+      ventaPorItems: !errCobro,
     },
   };
 }

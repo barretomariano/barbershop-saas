@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { hoyAR } from "@/lib/periodos";
-import { MEDIOS_PAGO, type Cliente, type Membresia, type Servicio, type Turno, type Venta } from "@/lib/tipos";
+import { MEDIOS_PAGO, tipoDe, type Cliente, type Membresia, type Servicio, type Turno, type Venta } from "@/lib/tipos";
 import { formatearARS } from "@/lib/dinero";
 import {
   ETIQUETA_ESTADO, esPorCerrar, fechaHoraAIso, fechaLarga, horaCorta, horasDelDia, nombreCliente, sumarDias,
@@ -30,7 +30,7 @@ async function cargar(yo: Membresia, mes: string, hayClientes: boolean): Promise
       : Promise.resolve({ data: [], error: null }),
     sb.from("appointments").select(TURNO).eq("business_id", yo.business_id)
       .or(`status.eq.DONE,and(status.eq.SCHEDULED,ends_at.lte.${ahora})`).order("starts_at").limit(50),
-    sb.from("services").select("id,business_id,name,default_price,duration_minutes,active").eq("business_id", yo.business_id).eq("active", true).order("name"),
+    sb.from("services").select("*").eq("business_id", yo.business_id).eq("active", true).order("name"),
     hayClientes
       ? sb.from("clients").select("id,business_id,name,phone,notes,active").eq("business_id", yo.business_id).eq("active", true).order("name")
       : Promise.resolve({ data: [], error: null }),
@@ -44,7 +44,7 @@ async function cargar(yo: Membresia, mes: string, hayClientes: boolean): Promise
     mes: (d.data as Turno[]) ?? [],
     ventas: (vt.data as Venta[]) ?? [],
     porCerrar: ((c.data as Turno[]) ?? []).filter((t) => esPorCerrar(t)),
-    servicios: (s.data as Servicio[]) ?? [],
+    servicios: ((s.data as Servicio[]) ?? []).filter((x) => tipoDe(x) === "SERVICIO"),
     clientes: (cl.data as Cliente[]) ?? [],
   };
 }
@@ -129,7 +129,7 @@ export default function Agenda({ yo, equipo, hayClientes, onCobrar, refresco, ab
 
   function cobrar(t: Turno) {
     const s = datos?.servicios.find((x) => x.id === t.service_id);
-    onCobrar({ id: t.id, cliente: nombreCliente(t), servicio: t.service_name ?? null, precio: s?.default_price ?? null, barbero: nombre(t.barber_membership_id) });
+    onCobrar({ id: t.id, cliente: nombreCliente(t), servicio: t.service_name ?? null, servicioId: s?.id ?? null, precio: s?.default_price ?? null, barbero: nombre(t.barber_membership_id) });
   }
   const tarjeta = (t: Turno, conFecha = false) => (
     <TarjetaTurno key={t.id} t={t} gestion={gestion && !barberoActivo} nombre={nombre} onCobrar={() => cobrar(t)} onEditar={() => setModal({ modo: "editar", t })}

@@ -60,6 +60,11 @@ export function crearTablas(ahora: number = Date.now()): Tablas {
     { id: "s-color", business_id: N, name: "Coloración", default_price: 30000, duration_minutes: 90, active: true },
   ];
   const pesoServicio = [30, 22, 22, 14, 7, 5];
+  const extras: Fila[] = [
+    { id: "a-claritos", business_id: N, name: "Claritos", default_price: 9000, duration_minutes: 30, active: true, kind: "ADICIONAL" },
+    { id: "a-lavado", business_id: N, name: "Lavado", default_price: 2500, duration_minutes: 15, active: true, kind: "ADICIONAL" },
+    { id: "p-cera", business_id: N, name: "Cera mate", default_price: 7000, duration_minutes: 30, active: true, kind: "PRODUCTO" },
+  ];
   const servicioAzar = () => {
     let r = azar() * 100;
     for (let i = 0; i < services.length; i++) { r -= pesoServicio[i]; if (r <= 0) return services[i]; }
@@ -184,8 +189,8 @@ export function crearTablas(ahora: number = Date.now()): Tablas {
   const suppliers = [prov("Distribuidora Capelli", "11 5555-0142"), prov("Barber Supply Argentina", "11 5555-0187"), prov("Limpieza Don Pedro", "11 5555-0120")];
 
   return {
-    memberships, services, clients, sales, appointments, expenses, cash_closings, payout_days, suppliers,
-    businesses: [{ id: N, name: "Black Label Barbershop", plan: "INTERMEDIO", setup_completed_at: iso(ahora - 30 * MS_DIA), accent: null, primary_color: "#D4F51F", secondary_color: "#7C5CFF", slug: "black-label", logo_version: 0 }],
+    memberships, services: [...services, ...extras], clients, sales, appointments, expenses, cash_closings, payout_days, suppliers,
+    businesses: [{ id: N, name: "Black Label Barbershop", plan: "INTERMEDIO", setup_completed_at: iso(ahora - 30 * MS_DIA), accent: null, primary_color: "#D4F51F", secondary_color: "#7C5CFF", slug: "black-label", logo_version: 0, payment_methods: ["EFECTIVO", "TRANSFERENCIA", "MERCADO_PAGO"], product_commission_bps: 0 }],
     business_modules: [{ id: "bm-1", business_id: N, module: "AGENDA", enabled: true }, { id: "bm-2", business_id: N, module: "CLIENTES", enabled: true }],
     sales_goals: [{ id: "sg-1", business_id: N, barber_membership_id: null, month: mes, amount: 6500000 }, { id: "sg-2", business_id: N, barber_membership_id: "m-lucas", month: mes, amount: 1800000 }],
     budgets: [

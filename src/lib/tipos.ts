@@ -30,7 +30,16 @@ export interface Servicio {
   default_price: number;
   duration_minutes: number;
   active: boolean;
+  kind?: TipoItem; // sin la migración 17 la columna no existe: todo es servicio
 }
+
+export type TipoItem = "SERVICIO" | "ADICIONAL" | "PRODUCTO";
+export const TIPOS_ITEM: { valor: TipoItem; lista: string; uno: string; ejemplo: string }[] = [
+  { valor: "SERVICIO", lista: "Servicios", uno: "servicio", ejemplo: "Ej. Corte" },
+  { valor: "ADICIONAL", lista: "Adicionales", uno: "adicional", ejemplo: "Ej. Claritos" },
+  { valor: "PRODUCTO", lista: "Productos", uno: "producto", ejemplo: "Ej. Cera" },
+];
+export const tipoDe = (s: Servicio): TipoItem => s.kind ?? "SERVICIO";
 
 export interface Venta {
   id: string;
@@ -103,6 +112,9 @@ export interface DatosNegocio {
   modulos: ModuloNegocio[]; // los que están encendidos
   slug: string | null;      // dirección del link de la barbería (/b/<slug>)
   logoVersion: number;      // 0 = sin logo
+  mediosPago: MedioPago[];  // los que acepta la barbería
+  comisionProductosBps: number;
+  ventaPorItems: boolean;   // false hasta aplicar la migración 17
 }
 
 export interface Cliente {

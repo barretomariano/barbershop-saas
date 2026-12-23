@@ -299,6 +299,19 @@ function rpc(nombre: string, a: Args): Resp {
         return { barber_membership_id: m.id, cantidad: g.length, vendido: suma(g, "amount"), a_pagar: suma(g, "barber_amount") };
       }).filter((f) => f.cantidad > 0));
     }
+    case "register_ticket": {
+      const items = (a.p_items as { id: string; qty: number }[]) ?? [];
+      const elegidos = items.map((i) => ({ s: db().services.find((x) => x.id === i.id), qty: i.qty })).filter((x) => x.s);
+      const id = registrarVenta({ barbero: String(a.p_barber_membership), monto: Number(a.p_amount), medio: String(a.p_payment), servicio: items[0]?.id ?? null, cliente: a.p_client as string | null, nota: a.p_note as string | null });
+      const venta = db().sales.find((v) => v.id === id);
+      if (venta && elegidos.length) venta.service_name = elegidos.map((x) => `${x.s!.name}${x.qty > 1 ? ` ×${x.qty}` : ""}`).join(" + ");
+      const turno = db().appointments.find((x) => x.id === a.p_appointment);
+      if (turno) Object.assign(turno, { status: "PAID", sale_id: id });
+      return ok(id);
+    }
+    case "set_sale_settings":
+      Object.assign(db().businesses[0], { payment_methods: a.p_methods, product_commission_bps: a.p_product_bps });
+      return ok();
     case "register_sale":
       return ok(registrarVenta({ barbero: String(a.p_barber_membership), monto: Number(a.p_amount), medio: String(a.p_payment), servicio: a.p_service as string | null, cliente: a.p_client as string | null, nota: a.p_note as string | null }));
     case "register_expense":

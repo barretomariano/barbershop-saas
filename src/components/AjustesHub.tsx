@@ -12,6 +12,7 @@ import Auditoria from "@/components/Auditoria";
 import Equipo from "@/components/Equipo";
 import Clientes from "@/components/Clientes";
 import Apariencia from "@/components/Apariencia";
+import Cobro from "@/components/Cobro";
 import Ayuda from "@/components/Ayuda";
 import MiMarca from "@/components/MiMarca";
 
@@ -23,7 +24,8 @@ interface Props {
 const FICHA: Record<SubAjustes, { titulo: string; detalle: string; icono: NombreIcono }> = {
   marca: { titulo: "Mi barbería", detalle: "Nombre, logo y link de tu app", icono: "apariencia" },
   clientes: { titulo: "Clientes", detalle: "Fichas, teléfonos e historial", icono: "clientes" },
-  servicios: { titulo: "Servicios y precios", detalle: "Lo que ofrecés y cuánto cuesta", icono: "servicios" },
+  servicios: { titulo: "Servicios y productos", detalle: "Servicios, adicionales, productos y precios", icono: "servicios" },
+  pagos: { titulo: "Medios de pago", detalle: "Qué aceptás y comisión de productos", icono: "comisiones" },
   equipo: { titulo: "Equipo", detalle: "Barberos, encargados y accesos", icono: "equipo" },
   comisiones: { titulo: "Comisiones", detalle: "Cuánto gana cada barbero", icono: "comisiones" },
   horarios: { titulo: "Horarios de trabajo", detalle: "Días y horas de la agenda", icono: "horarios" },
@@ -35,7 +37,7 @@ const FICHA: Record<SubAjustes, { titulo: string; detalle: string; icono: Nombre
 };
 
 const GRUPOS: { titulo: string; items: SubAjustes[] }[] = [
-  { titulo: "Tu barbería", items: ["marca", "clientes", "servicios", "equipo", "comisiones", "horarios", "metas"] },
+  { titulo: "Tu barbería", items: ["marca", "clientes", "servicios", "pagos", "equipo", "comisiones", "horarios", "metas"] },
   { titulo: "App", items: ["modulos", "apariencia", "historial", "ayuda"] },
 ];
 
@@ -49,7 +51,8 @@ export default function AjustesHub({ yo, equipo, negocio, sub, onSub, onCambio, 
     let contenido: ReactNode = null;
     if (abierta === "marca") contenido = <MiMarca yo={yo} nombre={negocio.nombre} slug={negocio.slug} logoVersion={negocio.logoVersion} onCambio={onCambio} />;
     if (abierta === "clientes") contenido = <Clientes yo={yo} />;
-    if (abierta === "servicios") contenido = <Servicios yo={yo} hayAgenda={hayAgenda} />;
+    if (abierta === "servicios") contenido = <Servicios yo={yo} hayAgenda={hayAgenda} porItems={negocio.ventaPorItems} />;
+    if (abierta === "pagos") contenido = <Cobro yo={yo} medios={negocio.mediosPago} comisionBps={negocio.comisionProductosBps} disponible={negocio.ventaPorItems} onCambio={onCambio} />;
     if (abierta === "equipo") contenido = <Equipo negocio={yo.business_id} onCambio={onCambio} />;
     if (abierta === "comisiones") contenido = <Comisiones equipo={equipo} onCambio={onCambio} />;
     if (abierta === "horarios") contenido = <Horarios yo={yo} equipo={equipo} />;
