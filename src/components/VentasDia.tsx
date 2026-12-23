@@ -2,25 +2,29 @@
 
 import Movimiento, { puedeTocar, type Mov } from "@/components/Movimiento";
 import Propinas from "@/components/Propinas";
+import PorBarbero from "@/components/PorBarbero";
+import Avisos from "@/components/Avisos";
+import type { Destino } from "@/lib/navegacion";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { formatearARS, formatearHora } from "@/lib/dinero";
 import { hoyAR, rangoPeriodo } from "@/lib/periodos";
 import { celdasDelMes, mesDe, nivelCarga, nombreMes, numeroDelDia, rangoMes, sumarMeses } from "@/lib/calendario";
 import { fechaLarga, horaCorta, rangoDia, sumarDias } from "@/lib/turnos";
-import { movimientosPorDia, traerTodo, type MovDia } from "@/lib/ventasDia";
+import { movimientosPorDia, partesDelDia, traerTodo, type MovDia } from "@/lib/ventasDia";
 import { CATEGORIAS_GASTO, MEDIOS_PAGO, type FilaResumenGastos, type FilaResumenVentas, type Gasto, type Membresia, type Venta } from "@/lib/tipos";
 import { Esqueleto, Tarjeta } from "@/components/capsulas";
-import { Icono, Cifra } from "@/components/ui";
+import { Icono, Cifra, Hoja, EncabezadoHoja } from "@/components/ui";
 
-interface Props { yo: Membresia; equipo: Membresia[]; refresco?: number }
+interface Props { yo: Membresia; equipo: Membresia[]; refresco?: number; irA: (d: Destino) => void }
 
 const etiquetaCategoria = (c: string) => CATEGORIAS_GASTO.find((x) => x.valor === c)?.etiqueta ?? c;
 const etiquetaMedio = (m: string) => MEDIOS_PAGO.find((x) => x.valor === m)?.etiqueta ?? m;
 
 // Pantalla principal: SIEMPRE un solo día. Qué entró, qué salió, quién vendió, a qué hora y cuánto le toca a cada uno.
 // El calendario muestra de un vistazo cuántos cortes hubo cada día y si hubo gastos.
-export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
+export default function VentasDia({ yo, equipo, refresco = 0, irA }: Props) {
+  const [verCuenta, setVerCuenta] = useState(false);
   const gestion = yo.role !== "BARBER";
   const hoy = useMemo(() => hoyAR(), [refresco]); // eslint-disable-line react-hooks/exhaustive-deps
   const [fecha, setFecha] = useState(hoy);
@@ -99,12 +103,8 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
   const nombre = (id: string) => equipo.find((m) => m.id === id)?.display_name ?? "—";
   const puedeAnular = yo.role === "OWNER";
 
-  const porBarbero = equipo
-    .map((m) => {
-      const f = filasV.filter((x) => x.barber_membership_id === m.id);
-      return { m, cantidad: f.reduce((s, x) => s + x.cantidad, 0), vendido: f.reduce((s, x) => s + x.vendido, 0), gana: f.reduce((s, x) => s + x.para_barbero, 0) };
-    })
-    .filter((x) => x.cantidad > 0);
+  const partes = partesDelDia(filasV, ventas, equipo);
+  const bajarA = (id: string) => () => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   function elegir(d: string) { setCargando(true); setFecha(d); setMesVista(mesDe(d)); }
 
@@ -116,7 +116,7 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
         <button className="chip" style={{ width: 46, padding: 0, display: "grid", placeItems: "center" }} aria-label="Día anterior" onClick={() => elegir(sumarDias(fecha, -1))}><Icono nombre="volver" tam={18} /></button>
         <button className="chip-titulo flex flex-col items-center leading-tight" style={{ minHeight: 52 }} aria-expanded={abierto} aria-label="Elegir otro día" onClick={() => setAbierto((v) => !v)}>
           <span className="flex items-center gap-2"><Icono nombre="agenda" tam={18} />{titulo ?? "Día"}</span>
-          <span className="texto-suave text-xs font-medium capitalize">{fechaLarga(fecha)}</span>
+          <span className="texto-suave text-xs font-medium first-letter:uppercase">{fechaLarga(fecha)}</span>
         </button>
         <button className="chip" style={{ width: 46, padding: 0, display: "grid", placeItems: "center" }} aria-label="Día siguiente" disabled={fecha >= hoy} onClick={() => elegir(sumarDias(fecha, 1))}><Icono nombre="siguiente" tam={18} /></button>
       </div>
@@ -131,20 +131,36 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {cargando ? <><Esqueleto alto={150} /><Esqueleto alto={110} /></> : (
         <>
-          <Tarjeta titulo={gestion ? "Entró" : "Vendiste"} tono="color">
+          <Tarjeta titulo={gestion ? "Entró" : "Vendiste"} tono="color" ir={bajarA("ventas-dia")}>
             <Cifra max={48} texto={formatearARS(entro)} />
             <p className="texto-suave text-sm">{cantidad} {cantidad === 1 ? "venta" : "ventas"}{cantidad > 0 ? ` · ${formatearARS(Math.round(entro / cantidad))} cada uno` : ""}</p>
           </Tarjeta>
 
           {gestion ? (
             <div className="grid grid-cols-2 gap-3">
-              <Tarjeta titulo="Salió" ancho={1}><Cifra max={24} texto={formatearARS(salio)} /><p className="texto-suave text-xs">gastos del día</p></Tarjeta>
-              <Tarjeta titulo="Para barberos" ancho={1}><Cifra max={24} texto={formatearARS(paraBarbero)} /><p className="texto-suave text-xs">comisiones</p></Tarjeta>
-              <Tarjeta titulo="Para el local" ancho={1}><Cifra max={24} texto={formatearARS(paraLocal)} /><p className="texto-suave text-xs">antes de gastos</p></Tarjeta>
-              <Tarjeta titulo="Queda en el local" ancho={1} tono="tinta"><Cifra max={24} texto={formatearARS(paraLocal - salio)} /><p className="texto-suave text-xs">después de gastos</p></Tarjeta>
+              <Tarjeta titulo="Salió" ancho={1} ir={bajarA("gastos-dia")}><Cifra max={24} texto={formatearARS(salio)} /><p className="texto-suave text-xs">gastos del día</p></Tarjeta>
+              <Tarjeta titulo="Para barberos" ancho={1} ir={bajarA("por-barbero")}><Cifra max={24} texto={formatearARS(paraBarbero)} /><p className="texto-suave text-xs">comisiones</p></Tarjeta>
+              <Tarjeta titulo="Para el local" ancho={1} ir={() => setVerCuenta(true)}><Cifra max={24} texto={formatearARS(paraLocal)} /><p className="texto-suave text-xs">antes de gastos</p></Tarjeta>
+              <Tarjeta titulo="Queda en el local" ancho={1} tono="tinta" ir={() => setVerCuenta(true)}><Cifra max={24} texto={formatearARS(paraLocal - salio)} /><p className="texto-suave text-xs">después de gastos</p></Tarjeta>
             </div>
           ) : (
-            <Tarjeta titulo="Te corresponde" tono="tinta"><Cifra max={30} texto={formatearARS(paraBarbero)} /></Tarjeta>
+            <Tarjeta titulo="Te corresponde" tono="tinta" ir={bajarA("por-barbero")}><Cifra max={30} texto={formatearARS(paraBarbero)} /></Tarjeta>
+          )}
+
+          {fecha === hoy && <Avisos yo={yo} version={version + refresco} irA={irA} />}
+
+          <PorBarbero partes={partes} gestion={gestion} />
+
+          {verCuenta && (
+            <Hoja titulo="Cómo se llega a lo que queda" onCerrar={() => setVerCuenta(false)}>
+              <EncabezadoHoja titulo="Cómo se llega a lo que queda" detalle={fechaLarga(fecha)} onCerrar={() => setVerCuenta(false)} />
+              <dl className="flex flex-col gap-2">
+                {([["Entró", entro], ["Menos comisiones de barberos", paraBarbero], ["Para el local", paraLocal], ["Menos gastos del día", salio], ["Queda en el local", paraLocal - salio]] as const).map(([t, v]) => (
+                  <div key={t} className="flex justify-between gap-3"><dt>{t}</dt><dd className="monto">{formatearARS(v)}</dd></div>
+                ))}
+              </dl>
+              <button className="boton-chico mt-4" onClick={() => { setVerCuenta(false); irA("gastos"); }}>Ir a Gastos</button>
+            </Hoja>
           )}
 
           <Propinas negocio={yo.business_id} equipo={equipo} version={version + refresco} rangos={[
@@ -153,25 +169,7 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
             { etiqueta: "Mes", desde: rangoPeriodo("mes", new Date(rangoDia(fecha)!.desde)).desde, hasta: rangoDia(fecha)!.hasta },
           ]} />
 
-          {gestion && porBarbero.length > 0 && (
-            <div className="flex flex-col gap-2">
-              <p className="titulo-tarjeta px-2">Cuánto le toca a cada uno</p>
-              <ul className="grupo-ajustes">
-                {porBarbero.map(({ m, cantidad: c, vendido, gana }) => (
-                  <li key={m.id} className="fila-ajuste" style={{ cursor: "default" }}>
-                    <span className="avatar" style={{ width: 38, height: 38, fontSize: 15 }}>{m.display_name.slice(0, 1).toUpperCase()}</span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate font-semibold">{m.display_name}</span>
-                      <span className="texto-suave text-xs">{c} {c === 1 ? "venta" : "ventas"} · vendió {formatearARS(vendido)}</span>
-                    </span>
-                    <span className="flex flex-col items-end"><span className="texto-suave text-xs">le toca</span><span className="monto text-lg">{formatearARS(gana)}</span></span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-2">
+          <div id="ventas-dia" className="ancla flex flex-col gap-2">
             <p className="titulo-tarjeta px-2">Ventas del día</p>
             {ventas.length === 0 ? <p className="texto-suave px-2 text-sm">No hay ventas este día.</p> : (
               <ul className="grupo-ajustes">
@@ -196,7 +194,7 @@ export default function VentasDia({ yo, equipo, refresco = 0 }: Props) {
           </div>
 
           {gestion && (
-            <div className="flex flex-col gap-2">
+            <div id="gastos-dia" className="ancla flex flex-col gap-2">
               <p className="titulo-tarjeta px-2">Gastos del día</p>
               {gastos.length === 0 ? <p className="texto-suave px-2 text-sm">No hay gastos este día.</p> : (
                 <ul className="grupo-ajustes">

@@ -76,3 +76,8 @@ Pendiente: sucursales y permisos configurables (plan Avanzado) y restricciones p
 - Ajustes > Medios de pago (solo dueño): medios aceptados y comisión por productos (por defecto 0%).
 - Instalación en Android: al iniciar sesión se pasa a `/b/<slug>/` (`lib/instalar.ts`); toda barbería tiene slug automático.
 - Migración 18: propinas (`sales.tip`, fuera de la venta y sin comisión) y correcciones del dueño (`edit_sale`, `edit_expense`, `components/Movimiento.tsx`; anula aun ventas liquidadas). Montos grandes con `Cifra` (ui.tsx) para que no se salgan. `--fondo-alto` une cabecera y barra del sistema.
+
+## Widgets, parte por barbero y avisos (23 dic 2026)
+- Las tarjetas de Ventas son clickeables (bajan a su detalle o abren una ventana).
+- `PorBarbero.tsx` + `partesDelDia`: parte diaria de cada barbero, sin cierre de caja.
+- `lib/avisos.ts` + `Avisos.tsx`: frases sobre HOY según el historial; con pocos datos no afirman nada.

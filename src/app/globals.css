@@ -680,3 +680,6 @@ select.campo { background-position: right 20px center; padding-right: 46px; }
 /* La ventana es opaca para que lo de atrás no se mezcle con los campos; la opción elegida se nota. */
 .hoja { background: var(--sup-solida); }
 .chip[aria-pressed="true"] { background: var(--tinta); border-color: transparent; color: var(--sobre-tinta); font-weight: 700; }
+
+/* Destinos de los widgets: que la cabecera fija no tape el título al bajar hasta ahí. */
+.ancla { scroll-margin-top: 110px; scroll-margin-bottom: 120px; }

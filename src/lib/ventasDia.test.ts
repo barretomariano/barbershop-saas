@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montoCorto, movimientosPorDia, traerTodo } from "./ventasDia";
+import { partesDelDia, montoCorto, movimientosPorDia, traerTodo } from "./ventasDia";
 
 describe("ventas por día", () => {
   it("agrupa por día argentino y no cuenta las anuladas", () => {
@@ -36,5 +36,14 @@ describe("ventas por día", () => {
     expect(r.filas).toHaveLength(1250);
     expect(pedidos).toEqual([0, 1000]);
     expect((await traerTodo(async () => ({ data: null, error: { message: "x" } }))).error).toBe(true);
+  });
+});
+
+describe("partesDelDia", () => {
+  it("suma cortes, comisión y propinas, sin contar anuladas y sin perder a quien ya no está", () => {
+    const fila = { barber_membership_id: "x", payment_method: "EFECTIVO" as const, cantidad: 2, vendido: 20000, para_barbero: 10000, para_local: 10000 };
+    const venta = (id: string, tip: number, status: "VALID" | "CANCELED") => ({ id, barber_membership_id: "x", service_name: "Corte", amount: 10000, payment_method: "EFECTIVO" as const, sold_at: "2026-12-23T12:00:00Z", commission_model: "PERCENT" as const, commission_bps: 5000, barber_amount: 5000, local_amount: 5000, status, cancel_reason: null, tip });
+    const [p] = partesDelDia([fila], [venta("1", 500, "VALID"), venta("2", 0, "VALID"), venta("3", 900, "CANCELED")], []);
+    expect(p).toMatchObject({ nombre: "Ex integrante", cortes: 2, cobrado: 20000, comision: 10000, propinas: 500 });
   });
 });

@@ -226,7 +226,7 @@ function Panel({ userId }: { userId: string }) {
 
         {hayAgenda && activa !== "agenda" && <AvisoCierre negocio={yo.business_id} onVer={() => irA("agenda")} />}
 
-        {activa === "ventas" && <VentasDia yo={yo} equipo={equipo} refresco={refresco} />}
+        {activa === "ventas" && <VentasDia yo={yo} equipo={equipo} refresco={refresco} irA={irA} />}
         {activa === "gastos" && yo.role !== "BARBER" && <Gastos key={refresco} yo={yo} />}
         {activa === "agenda" && hayAgenda && (
           <Agenda yo={yo} equipo={equipo} hayClientes={hayClientes} refresco={refresco} abrirNuevo={nuevoTurno} onCobrar={(t) => setVenta({ turno: t })} />

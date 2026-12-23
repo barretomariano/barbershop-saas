@@ -1,5 +1,6 @@
 // Lógica pura de la pantalla Ventas: resumen por día de un mes (para el calendario) y total de un día.
 import { fechaAR } from "./calendario";
+import type { FilaResumenVentas, Venta } from "./tipos";
 
 export interface MovDia { cantidad: number; vendido: number; gastado: number }
 
@@ -41,4 +42,22 @@ export async function traerTodo<T>(pagina: (desde: number, hasta: number) => Pro
     if (lote.length < 1000) break;
   }
   return { filas, error: false };
+}
+
+export interface ParteDia { id: string; nombre: string; cortes: number; cobrado: number; comision: number; propinas: number; ventas: Venta[] }
+
+// Parte del día de cada barbero. Los totales vienen de la base (resumen_ventas); las ventas sueltas son el detalle.
+// Incluye a quien ya no está en el equipo si ese día vendió, para que las cuentas cierren.
+export function partesDelDia(filas: FilaResumenVentas[], ventas: Venta[], equipo: { id: string; display_name: string }[]): ParteDia[] {
+  return Array.from(new Set(filas.map((f) => f.barber_membership_id)))
+    .map((id) => {
+      const f = filas.filter((x) => x.barber_membership_id === id);
+      const suyas = ventas.filter((v) => v.barber_membership_id === id && v.status === "VALID").sort((a, b) => a.sold_at.localeCompare(b.sold_at));
+      return {
+        id, nombre: equipo.find((m) => m.id === id)?.display_name ?? "Ex integrante",
+        cortes: f.reduce((s, x) => s + x.cantidad, 0), cobrado: f.reduce((s, x) => s + x.vendido, 0),
+        comision: f.reduce((s, x) => s + x.para_barbero, 0), propinas: suyas.reduce((s, v) => s + (v.tip ?? 0), 0), ventas: suyas,
+      };
+    })
+    .sort((a, b) => b.cobrado - a.cobrado);
 }
